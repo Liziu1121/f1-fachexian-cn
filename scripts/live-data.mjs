@@ -1,8 +1,7 @@
 import { request } from './feeds.mjs';
-import { withArchiveAudio } from './radio-archive.mjs';
 
 export const archiveDelay = 30 * 60_000;
-export const dashboardArchiveVersion = 5;
+export const dashboardArchiveVersion = 8;
 const api = 'https://api.openf1.org/v1';
 let nextRequest = Promise.resolve();
 
@@ -29,7 +28,7 @@ export async function openCalendar(year) {
     const key = String(row.session_key);
     if (row.is_cancelled || /testing/i.test(row.session_name) || !/^\d{1,8}$/.test(key) || !(endsAt > startsAt)) return [];
     return [{ key, startsAt, endsAt, meeting: row.meeting_key, circuitKey: row.circuit_key, name: row.session_name, type: row.session_type,
-      location: row.location, country: row.country_name, circuit: row.circuit_short_name }];
+      location: row.location, country: row.country_name, circuit: row.circuit_short_name, gmtOffset: row.gmt_offset }];
   });
 }
 
@@ -78,8 +77,15 @@ function lapSummary(laps) {
   const summary = new Map();
   for (const lap of laps) {
     if (!Number.isFinite(lap.lap_duration) || lap.lap_duration <= 0 || !lap.lap_number) continue;
-    const value = summary.get(lap.driver_number) ?? {};
-    if (!lap.is_pit_out_lap && (!value.best || lap.lap_duration < value.best.lap_duration)) value.best = lap;
+    const value = summary.get(lap.driver_number) ?? { bestSectors: [null, null, null] };
+    if (!lap.is_pit_out_lap && !lap.is_deleted) {
+      if (!value.best || lap.lap_duration < value.best.lap_duration) value.best = lap;
+      for (const index of [1, 2, 3]) {
+        const time = lap[`duration_sector_${index}`];
+        const previous = value.bestSectors[index - 1];
+        if (Number.isFinite(time) && time > 0 && (previous === null || time < previous)) value.bestSectors[index - 1] = time;
+      }
+    }
     if (!value.last || value.last.lap_number <= lap.lap_number) value.last = lap;
     summary.set(lap.driver_number, value);
   }
@@ -120,9 +126,34 @@ function timedLap(lap) {
   };
 }
 
+function replayTimeline(session, feeds, controls) {
+  const start = session.startsAt;
+  const limit = session.endsAt + 2 * 60 * 60_000;
+  const withinSession = date => Number.isFinite(date) && date >= start && date <= limit;
+  const laps = (feeds.laps ?? []).flatMap(lap => {
+    if (!Number.isFinite(lap.lap_duration) || lap.lap_duration <= 0 || !Number.isInteger(lap.lap_number)) return [];
+    const date = Math.round(Date.parse(lap.date_start) + lap.lap_duration * 1000);
+    return withinSession(date)
+      ? [[date, lap.driver_number, lap.lap_duration, timedLap(lap), !lap.is_pit_out_lap && !lap.is_deleted]]
+      : [];
+  }).sort((a, b) => a[0] - b[0]);
+  if (!laps.length) return null;
+
+  const end = Math.max(laps.at(-1)[0], controls.find(event => withinSession(event.date))?.date ?? start);
+  const positions = dated(feeds.position ?? []).reverse().filter(row => withinSession(row.date) && row.date <= end && row.position > 0)
+    .map(row => [row.date, row.driver_number, row.position]);
+  const lastInterval = new Map();
+  const intervals = dated(feeds.intervals ?? []).reverse().flatMap(row => {
+    if (!withinSession(row.date) || row.date > end || row.date - (lastInterval.get(row.driver_number) ?? -Infinity) < 5000) return [];
+    lastInterval.set(row.driver_number, row.date);
+    return [[row.date, row.driver_number, row.gap_to_leader, row.interval]];
+  });
+  return end > start ? { start, end, laps, positions, intervals } : null;
+}
+
 export async function archiveDetails(session) {
   const names = ['session_result', 'laps', 'race_control', 'team_radio', 'drivers', 'stints', 'pit', 'weather'];
-  if (session.type === 'Race') names.push('intervals');
+  if (session.type === 'Race') names.push('intervals', 'position');
   const results = await Promise.allSettled(names.map(name => openF1(name, { session_key: session.key })));
   const feeds = Object.fromEntries(names.map((name, index) => [name, results[index].value]));
   const identity = new Map((feeds.drivers ?? []).map(row => [row.driver_number, {
@@ -148,20 +179,21 @@ export async function archiveDetails(session) {
       finish: row.dsq ? 'DSQ' : row.dns ? 'DNS' : row.dnf ? 'DNF' : null,
       gap: gap ?? null, interval: intervals.get(number)?.[0]?.interval ?? null,
       best: Number.isFinite(best) ? best : null, last: lap?.last?.lap_duration ?? null, laps: row.number_of_laps ?? null,
-      measuredLap: timedLap(lap?.best), tyreStints,
+      measuredLap: timedLap(lap?.best), bestSectors: lap?.bestSectors, tyreStints,
       pitCount: feeds.pit ? pit?.length ?? 0 : null,
       lastPit: pit?.length ? { lap: pit[0].lap_number, stop: pit[0].stop_duration } : null,
     };
   }).sort((a, b) => (a.position ?? 99) - (b.position ?? 99));
   const controls = dated(feeds.race_control ?? []);
-  const events = controls.filter(row => row.message && !(row.scope === 'Sector' && row.flag === 'CLEAR')).slice(0, 32)
+  const replay = rows.length ? replayTimeline(session, feeds, controls) : null;
+  const events = controls.filter(row => row.message && !(row.scope === 'Sector' && row.flag === 'CLEAR')).slice(0, replay ? 240 : 32)
     .map(row => ({ date: row.date, lap: row.lap_number, message: row.message, flag: row.flag }));
   const clips = dated(feeds.team_radio ?? []).flatMap(row => {
     const url = radioUrl(row.recording_url);
     return url ? [{ date: row.date, driver: driver(row.driver_number), url }] : [];
-  }).slice(0, 30);
+  });
   const weather = dated(feeds.weather ?? [])[0];
-  return { session, rows, events, radio: await withArchiveAudio(session, clips),
+  return { session, rows, events, replay, radio: clips,
     controlAvailable: Boolean(feeds.race_control), radioAvailable: Boolean(feeds.team_radio),
     weather: weather ? { date: weather.date, air: weather.air_temperature, track: weather.track_temperature,
       humidity: weather.humidity, wind: weather.wind_speed, rain: weather.rainfall } : null,

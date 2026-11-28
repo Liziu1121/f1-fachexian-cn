@@ -8,6 +8,7 @@ import { fiaBulletins, liveNews } from './feeds.mjs';
 import { installPdfReader } from './pdf-runtime.mjs';
 import { regulations } from './edition.mjs';
 import { installContent, translateLiveHeadlines } from './build-content.mjs';
+import { mergeArchiveAudio, radioCatalog, sameRadioSession } from './radio-archive.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const site = join(root, 'public');
@@ -116,6 +117,7 @@ async function buildSnapshots(newsFeed) {
   }))).flat();
   const coveredYears = new Set(online.map(session => new Date(session.startsAt).getUTCFullYear()));
   const schedule = [...online, ...bundled.filter(session => !coveredYears.has(new Date(session.startsAt).getUTCFullYear()))].sort(order);
+  const radioSources = radioCatalog(schedule, previous.radioSources, now);
 
   const stored = new Map(Object.entries(previous.archives ?? {}));
   const knownSessions = new Map([...stored].map(([key, details]) => [key, details.session]));
@@ -138,12 +140,19 @@ async function buildSnapshots(newsFeed) {
       console.warn(`Archive ${session.key} unavailable: ${error.message}`);
     }
   }
-  const archives = candidates.filter(session => stored.has(session.key));
+  const timingArchives = candidates.filter(session => stored.has(session.key)).map(session =>
+    ({ ...session, hasReplay: Boolean(stored.get(session.key).replay?.laps?.length) }));
 
+  const radio = await radioSources;
+  const radioOnly = radio.filter(record => record.session.endsAt <= now &&
+    !timingArchives.some(session => sameRadioSession(session, record.session)));
+  const radioArchives = radioOnly.map(record => ({ ...record.session, key: record.id, radioOnly: true }));
+  const archives = [...timingArchives, ...radioArchives].sort(order);
+  const activeRadio = radio.find(record => record.session.startsAt <= now && now < record.session.endsAt);
   const context = schedule.find(session => session.startsAt <= now) ?? archives[0];
   const next = schedule.findLast(session => session.startsAt > now);
   const layoutCache = new Map(Object.entries(previous.layouts ?? {}));
-  const layoutSessions = new Map([context, next, archives[0]].filter(circuitLayoutKey).map(session => [circuitLayoutKey(session), session]));
+  const layoutSessions = new Map([context, next, ...timingArchives].filter(circuitLayoutKey).map(session => [circuitLayoutKey(session), session]));
   const layouts = Object.fromEntries((await Promise.all([...layoutSessions].map(async ([key, session]) => {
     let layout = layoutCache.get(key);
     if (!layout) {
@@ -162,21 +171,28 @@ async function buildSnapshots(newsFeed) {
   const sameContext = context?.startsAt === previous.contextStartsAt;
   const index = {
     generatedAt: now, schedule, archives, layouts, contextStartsAt: context?.startsAt,
+    liveRadio: activeRadio && { session: activeRadio.session, clips: activeRadio.clips },
     news: sameContext && news.scope === 'unavailable' ? previous.news ?? news : news,
     bulletins: sameContext && bulletins.unavailable ? previous.bulletins ?? bulletins : bulletins,
   };
   await Promise.all([mkdir(snapshots, { recursive: true }), mkdir(cacheDir, { recursive: true })]);
-  await Promise.all(archives.map(async session => {
-    const [news, bulletins] = await Promise.all([liveNews(session, now, newsFeed), fiaBulletins(session, schedule)]);
+  await Promise.all(timingArchives.map(async session => {
     const details = stored.get(session.key);
-    // Snapshots made by the newer dashboard can contain more than 30 recordings.
-    await writeJson(join(snapshots, `${session.key}.json`), {
-      details: { ...details, radio: details.radio?.slice(0, 30) ?? [] }, news, bulletins,
-    });
+    const [news, bulletins] = await Promise.all([liveNews(session, now, newsFeed), fiaBulletins(session, schedule)]);
+    const archivedRadio = radio.find(record => sameRadioSession(record.session, session))?.clips ?? [];
+    const clips = mergeArchiveAudio(details.radio ?? [], archivedRadio);
+    const updated = { ...details, radio: clips, radioAvailable: Boolean(details.radioAvailable || clips.length) };
+    stored.set(session.key, updated);
+    await writeJson(join(snapshots, `${session.key}.json`), { details: updated, news, bulletins });
   }));
+  await Promise.all(radioOnly.map(({ id, session, clips }) => writeJson(join(snapshots, `${id}.json`), {
+    details: { session: { ...session, key: id, radioOnly: true }, rows: [], events: [], radio: clips,
+      radioAvailable: true, controlAvailable: false, updatedAt: clips[0].date },
+  })));
   await writeJson(join(snapshots, 'index.json'), index);
-  const latest = Object.fromEntries(archives.map(session => [session.key, stored.get(session.key)]));
-  await writeJson(join(cacheDir, 'snapshots.json'), { ...index, archives: latest, layouts: Object.fromEntries([...layoutCache].slice(-32)) });
+  const latest = Object.fromEntries(timingArchives.map(session => [session.key, stored.get(session.key)]));
+  await writeJson(join(cacheDir, 'snapshots.json'), { ...index, archives: latest, layouts: Object.fromEntries([...layoutCache].slice(-32)),
+    radioSources: Object.fromEntries(radio.map(record => [record.id, record])) });
   console.log(`Live centre ready: ${schedule.length} calendar entries, ${archives.length} archives, ${index.news.items.length} news items.`);
 }
 

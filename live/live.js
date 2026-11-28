@@ -5,21 +5,28 @@
   const page = byId('live');
   const screen = byId('liveScreen');
   const raceData = byId('liveRaceData');
-  const gallery = byId('liveGallery');
-  const photoslots = [...gallery.querySelectorAll('[data-live-slide]')];
-  const header = document.querySelector('body > header');
-  if (header) new ResizeObserver(() => {
-    gallery.style.setProperty('--live-header-height', header.offsetHeight + 'px');
-  }).observe(header);
+  const idle = byId('liveIdle');
   const fullscreen = byId('liveFullscreen');
   const audio = byId('liveAudio');
   const refreshButton = byId('liveRefresh');
   const liveGrid = raceData.querySelector('.live-grid');
-  const circuitMap = window.F1_LIVE_POSITIONS.painter(byId('liveCircuit'));
-  const followFeed = window.F1_LIVE_POSITIONS.follow((packet, layout, unavailable = false) => {
-    livePacket = packet;
-    liveLayout = layout;
+  const { painter, follow, isFresh } = window.F1_LIVE_POSITIONS;
+  const circuitMap = painter(byId('liveCircuit'));
+  const followFeed = follow((packet, layout, unavailable, failed) => {
+    if (packet?.at >= (livePacket?.at ?? 0)) {
+      livePacket = packet;
+      updateQualifyingProgress(liveSession, packet.events);
+      rememberSectorBests(packet.rows);
+      const finalQualifyingPart = qualifyingProgress?.part === 2 && qualifyingProgress.state === 'ended';
+      if (finishedStates.has(packet.status) && (!isQualifying(liveSession) || finalQualifyingPart)) {
+        finishedSession = liveSession;
+        syncSessionWindow();
+        return;
+      }
+    }
+    liveLayout = layout ?? liveLayout;
     liveUnavailable = unavailable;
+    liveFailed = failed;
     draw();
   });
   const content = window.F1_CONTENT;
@@ -30,14 +37,27 @@
     ['Practice 1', '一练'], ['Practice 2', '二练'], ['Practice 3', '三练'], ['Qualifying', '排位赛'],
     ['Sprint Qualifying', '冲刺排位赛'], ['Sprint Shootout', '冲刺排位赛'], ['Sprint', '冲刺赛'], ['Race', '正赛'],
   ]);
-  const states = {
-    pre: '赛前准备', live: '赛中实况', post: '赛后回顾', archive: '最近一场 · 已结束',
+  const finishedStates = new Set(['Finished', 'Finalised', 'Ends']);
+  const circuitTimeZones = {
+    australia: 'Australia/Melbourne', china: 'Asia/Shanghai', japan: 'Asia/Tokyo',
+    miami: 'America/New_York', canada: 'America/Toronto', monaco: 'Europe/Monaco',
+    'barcelona-catalunya': 'Europe/Madrid', austria: 'Europe/Vienna', 'great-britain': 'Europe/London',
+    belgium: 'Europe/Brussels', hungary: 'Europe/Budapest', netherlands: 'Europe/Amsterdam',
+    italy: 'Europe/Rome', spain: 'Europe/Madrid', azerbaijan: 'Asia/Baku', bahrain: 'Asia/Bahrain',
+    singapore: 'Asia/Singapore', 'united-states': 'America/Chicago', mexico: 'America/Mexico_City',
+    brazil: 'America/Sao_Paulo', 'las-vegas': 'America/Los_Angeles', qatar: 'Asia/Qatar', 'abu-dhabi': 'Asia/Dubai',
   };
-  const sessionCodes = {
-    fp1: 'Practice 1', fp2: 'Practice 2', fp3: 'Practice 3', q: 'Qualifying',
-    sq: 'Sprint Qualifying', sprint: 'Sprint', race: 'Race',
-  };
-  const previewLead = 10 * 60_000;
+  // FIA Sporting Regulations, B2.2 and B2.4.
+  const qualifyingMinutes = [18, 15, 13];
+  const sprintQualifyingMinutes = [12, 10, 8];
+  const qualifyingEvents = new Map();
+  const sectorBests = new Map();
+  const controlTranslations = new Map();
+  const messageLanguage = new Map();
+  const translationQueue = new Set();
+  let translating = false;
+  let translationPausedUntil = 0;
+  const isQualifying = session => /qualifying|shootout/i.test(session?.name ?? '');
   const reviewDuration = 20 * 60_000;
   const english = () => window.F1_LOCALE.english();
   let visible = false;
@@ -45,15 +65,19 @@
   let request;
   let snapshot;
   let recording;
+  let recordingSources = [];
+  const failedRecordings = new Set();
   let driverFocus;
-  let liveSession, livePacket, liveLayout, liveUnavailable;
+  let liveSession, livePacket, liveLayout, liveUnavailable, liveFailed;
+  let qualifyingProgress;
   let paintedLayout, paintedPacket;
   let currentDetails;
   let timelineFilter = 'all';
-  let galleryCourse, galleryIndex = 0, galleryTimer, countdownTimer;
-  let photoRequest, photoTransition, activePhoto = 0;
-  let galleryPaused = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let showRecent = false;
+  let viewTimer, finishedSession;
+  let nextSessionAt;
+  let historyKey;
+  let replayOffset = 0;
+  let replayPlaying = false;
   const language = (zh, en) => english() ? en : zh;
   const compounds = { SOFT: ['S', '软胎'], MEDIUM: ['M', '中性胎'], HARD: ['H', '硬胎'], INTERMEDIATE: ['I', '半雨胎'], WET: ['W', '全雨胎'] };
 
@@ -94,8 +118,79 @@
 
   function sessionLabel(session) {
     const known = sessionCircuit(session);
-    const name = !english() && known ? content.circuit[known[0]][0] : session.location || session.circuit || session.country;
-    return [name, english() ? session.name : sessionNames.get(session.name) || session.name].filter(Boolean).join(' · ');
+    const race = known && content.circuit[known[0]];
+    const translate = english() && window.F1_LOCALE.translate ? window.F1_LOCALE.translate : text => text;
+    const name = race ? translate(race[0]) : session.country || session.location;
+    const circuit = race ? translate(race[1]) : session.circuit || session.location;
+    return [...new Set([name, english() ? session.name : sessionNames.get(session.name) || session.name, circuit].filter(Boolean))].join(' · ');
+  }
+
+  function circuitClock(session, now) {
+    const timeZone = circuitTimeZones[sessionCircuit(session)?.[0]];
+    const time = { hour: '2-digit', minute: '2-digit' };
+    if (timeZone) return formatDate(now, { ...time, timeZone });
+    const offset = /^([+-]?)(\d{2}):([0-5]\d):[0-5]\d$/.exec(session.gmtOffset ?? '');
+    if (!offset || Number(offset[2]) > 14) return '—';
+    const minutes = (Number(offset[2]) * 60 + Number(offset[3])) * (offset[1] === '-' ? -1 : 1);
+    return formatDate(now + minutes * 60_000, { ...time, timeZone: 'UTC' });
+  }
+
+  function qualifyingEvent(message) {
+    if (/^(GREEN LIGHT - )?PIT EXIT OPEN$|^SESSION (STARTED|RESTARTED)$/.test(message)) return 'start';
+    if (/^RED FLAG$|^SESSION (ABORTED|SUSPENDED)$/.test(message)) return 'pause';
+    if (message === 'CHEQUERED FLAG' || message === 'SESSION FINISHED') return 'end';
+  }
+
+  function updateQualifyingProgress(session, events) {
+    if (!isQualifying(session)) return;
+    let changed = false;
+    for (const { date, message } of events ?? []) {
+      const event = typeof message === 'string' && qualifyingEvent(message.trim().toUpperCase());
+      if (!event || !Number.isFinite(date) || date < session.startsAt - 30_000) continue;
+      const key = `${date}:${event}`;
+      if (!qualifyingEvents.has(key)) {
+        qualifyingEvents.set(key, { date, event });
+        changed = true;
+      }
+    }
+    if (changed) qualifyingProgress = readQualifyingProgress(session, qualifyingEvents.values());
+  }
+
+  function readQualifyingProgress(session, events) {
+    const durations = session.name.startsWith('Sprint') ? sprintQualifyingMinutes : qualifyingMinutes;
+    let part = -1, state, phaseStartsAt, startedAt, remaining;
+    for (const { date, event } of [...events].sort((a, b) => a.date - b.date)) {
+      if (event === 'start') {
+        if (state === 'running' || (state === 'ended' && part === 2)) continue;
+        if (part < 0 && date > session.startsAt + 10 * 60_000) break;
+        if (state !== 'paused') {
+          remaining = durations[++part] * 60_000;
+          phaseStartsAt = date;
+        }
+        startedAt = date;
+        state = 'running';
+      } else if (event === 'pause' && state === 'running') {
+        remaining = Math.max(0, remaining - (date - startedAt));
+        state = 'paused';
+      } else if (event === 'end' && (state === 'running' || state === 'paused')) {
+        remaining = 0;
+        state = 'ended';
+      }
+    }
+    if (part >= 0) return { part, state, phaseStartsAt, startedAt, remaining };
+  }
+
+  const qualifyingStage = (session, part) => `${session.name.startsWith('Sprint') ? 'SQ' : 'Q'}${part + 1}`;
+
+  function qualifyingFirstCut(rows) {
+    const field = new Set(rows.map(row => row.driver.number)).size;
+    // FIA B2.2 and B2.4: ten finalists, with equal cuts for the documented grid sizes.
+    if ([20, 22, 24].includes(field)) return (field + 10) / 2;
+  }
+
+  function eliminatedRound(position, part, firstCut) {
+    if (part >= 1 && position > firstCut) return 0;
+    if (part >= 2 && position > 10) return 1;
   }
 
   function driverName(driver) {
@@ -136,122 +231,187 @@
 
   const measurement = (value, unit, digits = 0) => Number.isFinite(value) ? `${value.toFixed(digits)} ${unit}` : '—';
 
-  function upcomingSession(now = Date.now()) {
-    const schedule = snapshot?.index?.schedule ?? [];
-    const next = schedule.reduce((nearest, session) =>
-      sessionNames.has(session.name) && session.startsAt > now &&
-        (!nearest || session.startsAt < nearest.startsAt) ? session : nearest, null);
-    if (next) {
-      const paired = sessionCircuit(next) || schedule.filter(session => next.meeting != null && session.meeting === next.meeting)
-        .map(sessionCircuit).find(Boolean);
-      return { course: paired?.[0], place: next.location || next.circuit, start: next.startsAt, name: next.name };
-    }
-    return Object.entries(window.F1_DATA.races).flatMap(([course, race]) =>
-      Object.entries(race.sessions).map(([code, stamp]) => ({ course, start: Date.parse(stamp), name: sessionCodes[code] })))
-      .filter(session => session.name && session.start > now).sort((a, b) => a.start - b.start)[0];
-  }
-
-  function setGalleryControls(available) {
-    byId('liveGalleryPrevious').disabled = available < 2;
-    byId('liveGalleryNext').disabled = available < 2;
-    const pause = byId('liveGalleryPause');
-    pause.disabled = available < 2;
-    pause.setAttribute('aria-pressed', String(galleryPaused));
-    setText('liveGalleryPause', galleryPaused ? '继续播放' : '暂停播放');
-  }
-
-  async function displayGallery(step = 0) {
-    if (!visible || gallery.hidden || document.hidden) return;
-    const photos = window.F1_CONTENT_EXTRAS.galleries?.[galleryCourse] ?? [];
-    setGalleryControls(photos.length);
-    const sourceLink = byId('liveGallerySource');
-    sourceLink.hidden = !photos.length;
-    byId('liveGalleryNumber').hidden = !photos.length;
-    if (!photos.length) return;
-
-    galleryIndex = (galleryIndex + step + photos.length) % photos.length;
-    const { image, source } = photos[galleryIndex];
-    const current = photoslots[activePhoto];
-    if (image === photoRequest?.image) return;
-    if (current.src === image) { photoRequest = null; return; }
-    const request = { image };
-    photoRequest = request;
-    const incoming = new Image();
-    incoming.src = image;
-    try { await incoming.decode(); }
-    catch { if (photoRequest === request) photoRequest = null; return; }
-    if (photoRequest !== request || gallery.hidden || !visible) return;
-    photoRequest = null;
-
-    const nextSlot = photoslots[1 - activePhoto];
-    clearTimeout(photoTransition);
-    nextSlot.removeAttribute('data-previous');
-    nextSlot.src = image;
-    if (current.hasAttribute('data-active')) current.setAttribute('data-previous', '');
-    current.removeAttribute('data-active');
-    nextSlot.setAttribute('data-active', '');
-    photoTransition = setTimeout(() => current.removeAttribute('data-previous'), 900);
-    activePhoto = 1 - activePhoto;
-    sourceLink.href = source;
-    setText('liveGalleryNumber', `${galleryIndex + 1} / ${photos.length}`);
-    if (photos.length > 1 && !galleryPaused) {
-      const preload = new Image();
-      preload.src = photos[(galleryIndex + 1) % photos.length].image;
-    }
-  }
-
-  function updateCountdown(next = upcomingSession(), now = Date.now()) {
-    if (!visible || gallery.hidden) return;
-    const label = byId('liveGallerySession');
-    label.hidden = !next;
-    if (!next) return setText('liveGalleryCountdown', language('下一场赛程待公布', 'Next session schedule pending'));
-    const minutes = Math.max(0, Math.ceil((next.start - now) / 60_000));
-    const name = content.circuit[next.course]?.[english() ? 1 : 0] || next.place || '';
-    const type = english() ? next.name : sessionNames.get(next.name);
-    setText(label.id, language(`下一场 · ${type}`, `Next session · ${type}`));
-    setText('liveGalleryCountdown', language(
-      `${name} · 北京时间 ${dateTime(next.start)} · 距开始 ${Math.floor(minutes / 1440)} 天 ${Math.floor(minutes / 60) % 24} 小时 ${minutes % 60} 分钟`,
-      `${name} · ${dateTime(next.start)} Beijing time · Starts in ${Math.floor(minutes / 1440)}d ${Math.floor(minutes / 60) % 24}h ${minutes % 60}m`));
-  }
-
-  function drawGallery() {
+  function drawIdle(index, unavailable) {
     const now = Date.now();
-    const next = upcomingSession(now);
-    const latest = Object.entries(window.F1_DATA.races).reduce((recent, [course, race]) => {
-      const date = Date.parse(race.sessions.race);
-      return date <= now && date > (recent?.date ?? 0) ? { course, date } : recent;
-    }, null);
-    const course = next?.course || latest?.course;
-    if (galleryCourse !== course) { galleryCourse = course; galleryIndex = 0; }
-    setText('liveGalleryTitle', content.circuit[course]?.[english() ? 1 : 0] || next?.place || language('比赛实况', 'Live Centre'));
-    displayGallery();
-    updateCountdown(next, now);
+    const schedule = (index?.schedule ?? []).filter(session =>
+      sessionNames.has(session.name) && Number.isFinite(session.startsAt)).sort((a, b) => a.startsAt - b.startsAt);
+    const next = schedule.find(session => session.startsAt > now);
+    drawHistoryList(index, now, unavailable);
+
+    const status = byId('liveIdleStatus');
+    status.hidden = Boolean(next);
+    byId('liveUpcoming').hidden = !next;
+    nextSessionAt = next?.startsAt;
+    if (!next) {
+      setText(status.id, index && !unavailable ? language('下一场赛程待公布', 'Next session to be announced')
+        : unavailable ? language('赛程暂不可用', 'Schedule unavailable') : language('正在读取赛程…', 'Loading schedule…'));
+      return;
+    }
+
+    setText('liveUpcomingName', sessionLabel(next));
+    byId('liveUpcomingTime').dateTime = new Date(next.startsAt).toISOString();
+    setText('liveUpcomingTime', formatDate(next.startsAt, { weekday: 'long', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
+    const circuit = sessionCircuit(next)?.[0];
+    const weekend = schedule.filter(session => session === next || (next.meeting != null && session.meeting === next.meeting)
+      || (circuit && Math.abs(session.startsAt - next.startsAt) < 5 * 86400_000 && sessionCircuit(session)?.[0] === circuit));
+    const days = new Map();
+    for (const session of weekend) {
+      const day = formatDate(session.startsAt, { weekday: 'short', month: 'short', day: 'numeric' });
+      if (!days.has(day)) days.set(day, []);
+      days.get(day).push(session);
+    }
+    setMarkup('liveWeekendDays', [...days].map(([day, sessions]) =>
+      `<section class="live-weekend-day"><h2>${html(day)}</h2><ul>${sessions.map(session => {
+        const name = english() ? session.name : sessionNames.get(session.name);
+        const time = formatDate(session.startsAt, { hour: '2-digit', minute: '2-digit' });
+        const state = session === next ? ' data-next' : session.startsAt <= now ? ' data-past' : '';
+        return `<li${state}><span>${html(name)}</span><time datetime="${new Date(session.startsAt).toISOString()}">${html(time)}</time></li>`;
+      }).join('')}</ul></section>`).join(''));
+    drawCountdown(now);
   }
 
-  for (const [id, step] of [['liveGalleryPrevious', -1], ['liveGalleryNext', 1]]) {
-    byId(id).addEventListener('click', () => displayGallery(step));
+  function drawHistoryList(index, now, unavailable) {
+    const sessions = (index?.archives ?? [])
+      .filter(session => /^(?:\d{1,8}|radio-\d{4}-[a-z\d-]+)$/.test(session.key) && Number.isFinite(session.startsAt) && session.endsAt <= now)
+      .sort((a, b) => b.startsAt - a.startsAt);
+    const cards = sessions.map(session => {
+      const format = session.radioOnly ? language('电台档案', 'Radio archive')
+        : session.hasReplay ? language('计时回放', 'Timing replay') : language('赛后快照', 'Post-session snapshot');
+      return `<button type="button" class="live-history-card" data-history-key="${session.key}"><strong>${html(sessionLabel(session))}</strong>` +
+        `<time datetime="${new Date(session.startsAt).toISOString()}">${html(dateTime(session.startsAt))}</time>` +
+        `<small>${format}</small></button>`;
+    }).join('');
+    const status = index ? language('暂无历史赛况', 'No archived sessions')
+      : unavailable ? language('历史场次暂不可用', 'History unavailable') : language('正在读取历史场次…', 'Loading archived sessions…');
+    setMarkup('liveHistoryList', cards || empty(status));
   }
-  byId('liveGalleryPause').addEventListener('click', () => {
-    galleryPaused = !galleryPaused;
-    displayGallery();
-  });
+
+  function drawCountdown(now = Date.now()) {
+    if (!Number.isFinite(nextSessionAt)) return;
+    const total = Math.max(0, Math.ceil((nextSessionAt - now) / 1000));
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor(total / 3600) % 24;
+    const minutes = Math.floor(total / 60) % 60;
+    const seconds = total % 60;
+    const parts = [];
+    if (days) parts.push([days, '天', 'd']);
+    if (days || hours) parts.push([hours, '小时', 'h']);
+    parts.push([minutes, '分', 'm']);
+    if (!days) parts.push([seconds, '秒', 's']);
+    setMarkup('liveCountdown', parts.map(([value, zh, en]) =>
+      `<span><strong>${value}</strong> <small>${language(zh, en)}</small></span>`).join(' '));
+  }
+
+  function playbackTimeline(details) {
+    const replay = details?.replay;
+    if (replay && Number.isFinite(replay.start) && replay.end > replay.start && replay.laps?.length) return replay;
+  }
+
+  function replayFrame(details) {
+    const timeline = playbackTimeline(details);
+    if (!timeline) return details;
+    const cursor = timeline.start + replayOffset;
+    const events = details.events.filter(item => item.date <= cursor);
+    const isQual = isQualifying(details.session);
+    const progress = isQual ? readQualifyingProgress(details.session, events
+      .filter(item => item.date >= details.session.startsAt - 30_000)
+      .map(item => ({ date: item.date, event: qualifyingEvent(item.message.trim().toUpperCase()) }))) : undefined;
+    const firstCut = isQual ? qualifyingFirstCut(details.rows) : undefined;
+    const byDriver = new Map(details.rows.map(({ driver, position }) => {
+      const out = progress && firstCut && eliminatedRound(position, progress.part, firstCut);
+      return [driver.number, { driver, bestSectors: [null, null, null], position: Number.isInteger(out) ? position : null }];
+    }));
+    for (const [date, number, duration, measuredLap, valid] of timeline.laps) {
+      if (date > cursor) break;
+      const row = byDriver.get(number);
+      if (!row) continue;
+      row.laps = measuredLap.number;
+      row.last = duration;
+      row.measuredLap = measuredLap;
+      if (!valid) continue;
+      if (!progress || row.position != null || date >= progress.phaseStartsAt) {
+        if (duration < (row.best ?? Infinity)) Object.assign(row, { best: duration, bestAt: date });
+      }
+      for (const [i, { time }] of measuredLap.sectors.entries()) {
+        if (Number.isFinite(time) && time > 0) row.bestSectors[i] = Math.min(row.bestSectors[i] ?? Infinity, time);
+      }
+    }
+    for (const [date, number, position] of timeline.positions) {
+      if (date > cursor) break;
+      const row = byDriver.get(number);
+      if (row) row.position = position;
+    }
+    for (const [date, number, gap, interval] of timeline.intervals) {
+      if (date > cursor) break;
+      const row = byDriver.get(number);
+      if (row) Object.assign(row, { gap, interval });
+    }
+
+    const rows = [...byDriver.values()];
+    if (details.session.type !== 'Race') {
+      const contenders = rows.filter(row => row.position == null && Number.isFinite(row.best))
+        .sort((a, b) => a.best - b.best || a.bestAt - b.bestAt);
+      contenders.forEach((row, i) => {
+        row.position = i + 1;
+        row.gap = row.best - contenders[0].best;
+      });
+    }
+    rows.sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
+    return { ...details, rows, cursor, weather: null, qualifying: progress,
+      events, radio: details.radio.filter(item => item.date <= cursor) };
+  }
+
+  function drawReplayControls(timeline) {
+    byId('liveReplayControls').hidden = !timeline;
+    if (!timeline) return;
+    const seek = byId('liveReplaySeek');
+    seek.max = Math.ceil((timeline.end - timeline.start) / 1000);
+    seek.value = replayOffset / 1000;
+    const stamp = clock(timeline.start + replayOffset);
+    const play = byId('liveReplayPlay');
+    play.setAttribute('aria-pressed', String(replayPlaying));
+    setText(play.id, replayPlaying ? language('暂停回放', 'Pause replay') : language('播放回放', 'Play replay'));
+    byId('liveReplayCursor').dateTime = new Date(timeline.start + replayOffset).toISOString();
+    setText('liveReplayCursor', stamp);
+    seek.setAttribute('aria-valuetext', stamp);
+  }
 
   function bestRow(rows) {
     return rows.filter(row => Number.isFinite(row.best) && row.best > 0)
       .reduce((fastest, row) => !fastest || row.best < fastest.best ? row : fastest, null);
   }
 
-  function metric(label, value, note = '') {
-    return `<div><dt>${html(label)}</dt><dd>${html(value)}${note ? `<small>${html(note)}</small>` : ''}</dd></div>`;
+  function metric(label, value, note = '', className = '') {
+    return `<div${className ? ` class="${className}"` : ''}><dt>${html(label)}</dt><dd>${html(value)}${note ? `<small>${html(note)}</small>` : ''}</dd></div>`;
   }
 
-  function drawMetrics(details) {
+  function qualifyingClock(session, details, now, timingLive) {
+    if (!details?.qualifying) return '—';
+    const { part, state, startedAt, remaining } = details.qualifying;
+    const stage = qualifyingStage(session, part);
+    if (state === 'running' && String(livePacket?.flag) === '5') return `${stage} · —`;
+    const sampleAt = details.cursor ?? (timingLive ? now : details.at ?? startedAt);
+    const elapsed = state === 'running' ? Math.max(0, sampleAt - startedAt) : 0;
+    const seconds = Math.max(0, Math.ceil((remaining - elapsed) / 1000));
+    return `${stage} · ${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+  }
+
+  function drawMetrics(session, details, timingLive) {
+    const now = details?.cursor ?? (snapshot?.phase === 'history' ? details?.updatedAt ?? session.endsAt : Date.now());
     const rows = details?.rows ?? [];
     const weather = details?.weather;
     const leader = rows.find(row => row.position === 1 && !row.finish);
     const fastest = bestRow(rows);
     const items = [];
-    if (leader) items.push(metric('排名第一', leader.driver.code ?? driverName(leader.driver), rows.length + ' 位车手'));
+    if (isQualifying(session)) items.push(metric('计时段', qualifyingClock(session, details, now, timingLive), '', 'live-progress-metric'));
+    if (session.type === 'Race' || session.name === 'Sprint' || session.name === 'Race') {
+      const lap = livePacket?.lap ?? (details && !livePacket ? leader?.laps : undefined);
+      const total = livePacket?.totalLaps;
+      const progress = Number.isInteger(lap) && lap > 0 ? (Number.isInteger(total) && total >= lap ? `${lap} / ${total}` : String(lap)) : '—';
+      items.push(metric('圈数', progress, '', 'live-progress-metric'));
+    }
+    items.push(metric('赛道当地时间', circuitClock(session, now)));
+    if (leader) items.push(metric('排名第一', leader.driver.code ?? driverName(leader.driver)));
     if (fastest) items.push(metric('最快圈', lapTime(fastest.best), fastest.driver.code));
     if (weather) {
       const conditions = weather.rain === 1 ? '有降雨' : weather.rain === 0 ? '无降雨' : '';
@@ -261,38 +421,147 @@
       items.push(metric('风速', measurement(weather.wind, 'm/s', 1)));
     }
     setMarkup('liveMetrics', items.join(''));
-    byId('liveMetrics').hidden = !items.length;
+    byId('liveMetrics').hidden = false;
   }
 
   function controlText(value) {
-    if (english()) return value;
+    if (typeof value !== 'string') return value;
+    if (controlTranslations.has(value)) return controlTranslations.get(value);
     const sector = value.match(/^(DOUBLE YELLOW|YELLOW|RED|GREEN) IN TRACK SECTOR (\d+)$/);
     const flags = { 'DOUBLE YELLOW': '双黄旗', YELLOW: '赛道黄旗', RED: '赛道红旗', GREEN: '赛道绿旗' };
     if (sector) return `${flags[sector[1]]} · 第 ${sector[2]} 区段`;
+    const trackLimits = value.match(/^CAR (\d+) \((\w+)\) TIME (\d+:\d+\.\d+) DELETED - TRACK LIMITS AT TURN (\d+) LAP (\d+)/);
+    if (trackLimits) return `${trackLimits[1]} 号车（${trackLimits[2]}）在第 ${trackLimits[5]} 圈第 ${trackLimits[4]} 弯超出赛道边界，圈速 ${trackLimits[3]} 被删除。`;
+    const investigation = value.match(/^FIA STEWARDS: ((?:S?Q[123] )?)INCIDENT INVOLVING CARS? (.+?) (NOTED|UNDER INVESTIGATION|WILL BE INVESTIGATED AFTER THE SESSION)(?: - (.+))?$/);
+    if (investigation) {
+      const statuses = { NOTED: '已记录', 'UNDER INVESTIGATION': '正在调查', 'WILL BE INVESTIGATED AFTER THE SESSION': '将在本场结束后调查' };
+      const reasons = {
+        'FAILING TO FOLLOW RACE DIRECTORS INSTRUCTIONS - MAXIMUM DELTA TIME': '未遵守赛事总监关于最大时间差的指示',
+        'CAUSING A COLLISION': '涉嫌造成碰撞', 'IMPEDING': '涉嫌阻挡其他车手',
+      };
+      const reason = investigation[4];
+      if (!reason || reasons[reason]) return `FIA ${statuses[investigation[3]]}${investigation[1]}涉及 ${investigation[2].replace(' AND ', ' 和 ')} 号车的事件${reason ? ' · ' + reasons[reason] : ''}。`;
+    }
+    const firstToFinish = value.match(/^FIRST CAR TO TAKE THE FLAG - CAR (\d+) \((\w+)\)$/);
+    if (firstToFinish) return `${firstToFinish[1]} 号车（${firstToFinish[2]}）首个冲过终点线。`;
     return {
       'SESSION STARTED': '场次进行中', 'SESSION FINISHED': '场次结束', 'SESSION ABORTED': '场次暂停',
       'SAFETY CAR DEPLOYED': '安全车出动', 'VIRTUAL SAFETY CAR DEPLOYED': '虚拟安全车',
       'SAFETY CAR IN THIS LAP': '安全车本圈进站', 'VIRTUAL SAFETY CAR ENDING': '虚拟安全车即将结束',
       'PIT EXIT OPEN': '维修区出口开放', 'PIT EXIT CLOSED': '维修区出口关闭', 'DRS ENABLED': 'DRS 已启用', 'DRS DISABLED': 'DRS 已关闭',
+      'GREEN LIGHT - PIT EXIT OPEN': '绿灯 · 维修区出口开放', 'RED LIGHT - PIT EXIT CLOSED': '红灯 · 维修区出口关闭',
+      'GREEN FLAG': '赛道绿旗', 'RED FLAG': '赛道红旗', 'CHEQUERED FLAG': '方格旗', 'TRACK CLEAR': '赛道恢复通行',
       'GREEN': '赛道绿旗', 'YELLOW': '赛道黄旗', 'RED': '赛道红旗', 'CHEQUERED': '方格旗',
     }[value] ?? value;
   }
 
-  function split(sector) {
+  async function translateControlMessages(events, requested = false) {
+    if ((english() && !requested) || translating || Date.now() < translationPausedUntil) return;
+    const candidates = [...new Set(events.map(event => event.message))].filter(message => typeof message === 'string' && message &&
+      !translationQueue.has(message) && controlText(message) === message && new TextEncoder().encode(message).length <= 500).slice(0, 6);
+    if (!candidates.length) return;
+    translating = true;
+    let changed = false;
+    try {
+      for (const message of candidates) {
+        const url = new URL('https://api.mymemory.translated.net/get');
+        url.search = new URLSearchParams({ q: message, langpair: 'en|zh-CN' });
+        const response = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(3500) });
+        const result = await response.json();
+        if (!response.ok || Number(result.responseStatus) !== 200) throw new Error('Translation unavailable');
+        translationQueue.add(message);
+        const translation = result.responseData?.translatedText;
+        if (typeof translation !== 'string' || !/\p{Script=Han}/u.test(translation)) continue;
+        controlTranslations.set(message, translation);
+        changed = true;
+      }
+    } catch {
+      translationPausedUntil = Date.now() + 10 * 60_000;
+    } finally {
+      translating = false;
+      if (changed && visible) drawTimeline(currentDetails, isTimingLive(snapshot?.mode));
+    }
+  }
+
+  function rememberSectorBests(rows) {
+    for (const row of rows) {
+      const previous = sectorBests.get(row.driver.number) ?? [];
+      const best = [0, 1, 2].map(index => {
+        const official = row.bestSectors?.[index];
+        if (Number.isFinite(official) && official > 0) return official;
+        const sample = row.measuredLap?.sectors?.[index]?.time;
+        return Number.isFinite(sample) && sample > 0 && !row.inPit ? Math.min(previous[index] ?? Infinity, sample) : previous[index];
+      });
+      sectorBests.set(row.driver.number, best);
+    }
+  }
+
+  function split(sector, best) {
     const time = Number.isFinite(sector?.time) && sector.time > 0 ? sector.time.toFixed(3) : '—';
     const segments = (sector?.segments ?? []).map(value =>
       `<i data-segment="${Number.isInteger(value) ? value : 0}"></i>`).join('');
-    return `<td class="live-split"><strong>${time}</strong>${segments ? `<span class="live-mini" aria-hidden="true">${segments}</span>` : ''}</td>`;
+    const bestTime = Number.isFinite(best) && best > 0 ? best.toFixed(3) : '';
+    const bestSplit = bestTime ? `<span class="live-split-best" title="${language('个人最佳分段', 'Personal best sector')}">${bestTime}</span>` : '';
+    return `<td class="live-split"><strong>${time}</strong>${bestSplit}${segments ? `<span class="live-mini" aria-hidden="true">${segments}</span>` : ''}</td>`;
   }
 
-  function drawTiming(details, mode) {
-    byId('liveSectorKey').hidden = !details?.rows.some(row => row.measuredLap?.sectors.some(sector => sector.segments.some(Boolean)));
-    const inProgress = mode === 'live' || mode === 'settling';
-    setText('liveTimingCaption', details?.rows.length ? inProgress ? '实时计时与分段' : '所列分段取自最快计时圈' : '');
+  function drawQualifyingGuide(details, fromPacket) {
+    const guide = byId('liveQualifyingGuide');
+    guide.hidden = true;
+    if (!isQualifying(details?.session)) return;
+    const { session, rows, qualifying } = details;
+    const firstCut = qualifyingFirstCut(rows);
+    const finalSnapshot = !fromPacket && details.cursor == null;
+    const part = finalSnapshot ? 2 : qualifying?.part;
+    if (!firstCut || part == null) return;
+    const confirmed = finalSnapshot || (fromPacket && qualifying?.state === 'ended' && ['Finalised', 'Ends'].includes(details.status));
+    const stage = qualifyingStage(session, part);
+    const cutoff = part === 0 ? firstCut : part === 1 ? 10 : null;
+    const danger = !confirmed && cutoff != null;
+    const cutoffRow = rows.find(row => row.position === cutoff);
+    const cutoffTime = danger && (part === 0 || details.cursor != null) && Number.isFinite(cutoffRow?.best) ? ` · ${lapTime(cutoffRow.best)}` : '';
+    const cutLabel = language('预计晋级线', 'Provisional cut');
+    const dangerLabel = language('危险区', 'Drop zone');
+    const eliminatedLabel = language('已淘汰', 'Eliminated');
+    const markers = new Map();
+    const eliminated = new Map();
+    let dangerCount = 0;
+    for (const row of rows) {
+      if (!Number.isInteger(row.position) || row.position < 1) continue;
+      const out = eliminatedRound(row.position, part + Number(confirmed), firstCut);
+      if (out != null) {
+        const round = qualifyingStage(session, out);
+        const label = language(`${round} 出局`, `Out in ${round}`);
+        markers.set(row, { status: 'out', label });
+        eliminated.set(round, (eliminated.get(round) ?? 0) + 1);
+      } else if (danger && row.position > cutoff) {
+        markers.set(row, { status: 'risk', label: dangerLabel });
+        dangerCount++;
+      }
+    }
+    const progress = finalSnapshot ? language('排位结束', 'Qualifying complete')
+      : qualifying.state === 'ended' && !confirmed ? language(`${stage} · 等待分段结果`, `${stage} · Awaiting results`)
+        : confirmed ? language(`${stage} · 分段结束`, `${stage} · Segment complete`) : stage;
+    const outLabels = [...eliminated].sort(([a], [b]) => a.localeCompare(b)).map(([round, count]) =>
+      `<span data-qual-tone="out">${round} ${eliminatedLabel} ${count}</span>`).join('');
+    setMarkup(guide.id, `<strong>${progress}</strong>` + (danger
+      ? `<span data-qual-tone="cut">${cutLabel} P${cutoff}${cutoffTime}</span><span data-qual-tone="risk">${dangerLabel} ${dangerCount}</span>`
+      : '') + outLabels);
+    guide.hidden = false;
+    return { markers, cutoffRow: danger ? cutoffRow : null };
+  }
+
+  function drawTiming(details, timingLive, fromPacket) {
+    const qualifying = drawQualifyingGuide(details, fromPacket);
+    byId('liveSectorKey').hidden = !details?.rows.some(row => row.measuredLap?.sectors?.some(sector => sector?.segments?.some(Boolean)));
+    const caption = fromPacket ? timingLive ? '当前分段 / 车手最佳' : '本场最后一次计时'
+      : details?.cursor != null ? '按逐圈记录回放' : '赛后快照 · 最快圈分段';
+    setText('liveTimingCaption', details?.rows.length ? caption : '');
     if (!details?.rows.length) {
-      const status = mode === 'recent' ? '最近场次的计时快照正在同步。'
-        : inProgress ? liveUnavailable ? '计时源暂不可用' : '等待本场计时数据' : '暂无计时数据';
-      return setMarkup('liveTiming', empty(status));
+      const message = snapshot?.phase === 'history'
+        ? details || snapshot.archiveUnavailable ? '暂无归档排名' : '正在读取历史赛况'
+        : liveUnavailable ? '计时源暂不可用' : '等待本场计时数据';
+      return setMarkup('liveTiming', empty(message));
     }
     const race = details.session.type === 'Race';
     const fastest = bestRow(details.rows);
@@ -302,13 +571,18 @@
       const active = driver.number === driverFocus;
       const label = driverName(driver);
       const button = `<button class="live-driver-button" type="button"${color} data-live-driver="${html(driver.number)}" aria-pressed="${active}" aria-label="${html(label)}" title="${html(label)}">${html(driver.code || label)}</button>`;
-      const sectors = [0, 1, 2].map(i => split(row.measuredLap?.sectors[i])).join('');
+      const marker = qualifying?.markers.get(row);
+      const state = marker ? ` data-qual-row="${marker.status}"` : '';
+      const boundary = qualifying?.cutoffRow === row ? ' data-qual-cut' : '';
+      const badge = marker ? `<span class="live-qualifying-badge" data-qual-tone="${marker.status}">${marker.label}</span>` : '';
+      const best = fromPacket ? sectorBests.get(driver.number) : row.bestSectors;
+      const sectors = [0, 1, 2].map(i => split(row.measuredLap?.sectors?.[i], best?.[i])).join('');
       const stint = row.tyreStints?.at(-1);
       const age = tyreAge(stint);
-      return `<tr${active ? ' data-focus-driver' : ''}><td>${html(row.finish ?? row.position ?? '—')}</td><th scope="row">${button}</th>` +
+      return `<tr${active ? ' data-focus-driver' : ''}${state}${boundary}><td>${html(row.finish ?? row.position ?? '—')}</td><th scope="row">${button}${badge}</th>` +
         `<td>${html(gap(row.gap))}</td>${race ? `<td>${html(gap(row.interval))}</td>` : ''}<td>${lapTime(row.last)}</td>` +
         `<td${row === fastest ? ' class="live-fastest"' : ''}>${lapTime(row.best)}</td>${sectors}` +
-        `<td>${tyre(stint)}${stint && age !== '—' ? ` ${age}` : ''}</td><td>${html(row.pitCount ?? '—')}</td><td>${html(row.laps ?? '—')}</td></tr>`;
+        `<td>${tyre(stint)}${stint && age !== '—' ? ` ${age}` : ''}</td><td>${row.inPit ? '<span class="live-in-pit">IN PIT</span>' : html(row.pitCount ?? '—')}</td><td>${html(row.laps ?? '—')}</td></tr>`;
     }).join('');
     const focused = byId('liveTiming').contains(document.activeElement) ? document.activeElement.dataset.liveDriver : null;
     setMarkup('liveTiming', `<table class="live-table"><thead><tr><th scope="col">排名</th><th scope="col">车手</th>` +
@@ -317,6 +591,50 @@
     if (/^\d+$/.test(focused ?? '') && document.activeElement === document.body) {
       byId('liveTiming').querySelector(`[data-live-driver="${focused}"]`)?.focus({ preventScroll: true });
     }
+  }
+
+  function drawGapStrip(details, timingLive) {
+    const strip = byId('liveGapStrip');
+    const axis = byId('liveGapAxis');
+    const rows = details?.rows.filter(row => Number.isInteger(row.position) && row.position > 0).sort((a, b) => a.position - b.position) ?? [];
+    strip.hidden = !rows.length;
+    strip.dataset.live = String(timingLive);
+    if (!rows.length) {
+      axis.replaceChildren();
+      setMarkup('liveGapList', '');
+      return;
+    }
+    const race = details.session.type === 'Race' || details.session.name === 'Sprint';
+    const leader = rows.find(row => row.position === 1);
+    const values = rows.map(row => {
+      let seconds;
+      if (row === leader) seconds = 0;
+      else if (typeof row.gap === 'number') seconds = row.gap;
+      else if (/^\+?\d+(?:\.\d+)?\s*s?$/.test(row.gap ?? '')) seconds = parseFloat(row.gap);
+      else if (!race && Number.isFinite(row.best) && Number.isFinite(leader?.best)) seconds = row.best - leader.best;
+      if (!Number.isFinite(seconds) || seconds < 0) seconds = null;
+      const color = /^#[\da-f]{6}$/i.test(row.driver.color) ? row.driver.color : '#9cb6c8';
+      const label = seconds === null ? gap(row.gap) : seconds === 0 ? '0.000s' : timingLabel(seconds, 3);
+      return { row, seconds, color, label };
+    });
+    const step = race ? 10 : 1;
+    const max = Math.ceil(Math.max(step, ...values.map(({ seconds }) => seconds ?? 0)) / step) * step;
+    const remaining = new Map([...axis.children].map(dot => [dot.dataset.driver, dot]));
+    for (const { seconds, color, label, row } of values) {
+      if (seconds === null) continue;
+      const driver = String(row.driver.number);
+      const dot = remaining.get(driver) ?? document.createElement('i');
+      dot.dataset.driver = driver;
+      dot.style.setProperty('--gap', `${(100 * seconds / max).toFixed(2)}%`);
+      dot.style.setProperty('--team-color', color);
+      dot.title = `${row.driver.code || driver} ${label}`;
+      if (!dot.parentElement) axis.append(dot);
+      remaining.delete(driver);
+    }
+    for (const dot of remaining.values()) dot.remove();
+    const entries = values.map(({ row, color, label }) =>
+      `<li style="--team-color:${color}"><b>${row.position} ${html(row.driver.code || row.driver.number)}</b> ${html(label)}</li>`).join('');
+    setMarkup('liveGapList', entries);
   }
 
   function drawDriver(details) {
@@ -336,8 +654,24 @@
       `<dl class="live-driver-stats">${stats}</dl>${strategy ? `<p class="live-strategy-label">轮胎策略</p><ul class="live-strategy">${strategy}</ul>` : ''}`);
   }
 
+  const controlKey = item => `${item.date}:${item.message}`;
+
+  function mergeLiveRadio(details, clips, session) {
+    if (!clips?.length) return details;
+    const merged = new Map((details?.radio ?? []).filter(clip => link(clip.url))
+      .map(clip => [link(clip.originalUrl || clip.url), clip]));
+    for (const backup of clips) {
+      const key = link(backup.originalUrl);
+      if (!key || !link(backup.url)) continue;
+      const current = merged.get(key);
+      merged.set(key, current ? { ...current, url: backup.url, originalUrl: backup.originalUrl, source: backup.source } : backup);
+    }
+    return { session, rows: [], events: [], ...details, radio: [...merged.values()], radioAvailable: true };
+  }
+
   function drawTimeline(details, isLive) {
     const events = (details?.events ?? []).map(item => ({ ...item, kind: 'control' }));
+    translateControlMessages(events);
     const clips = (details?.radio ?? []).filter(clip => link(clip.url)).map(item => ({ ...item, kind: 'radio' }));
     const shown = [...events, ...clips].filter(item => timelineFilter === 'all' || item.kind === timelineFilter).sort((a, b) => b.date - a.date);
     setText('liveTimelineCount', shown.length ? `${shown.length} 条` : '');
@@ -348,25 +682,46 @@
       return setMarkup('liveTimeline', empty(timelineFilter === 'radio' ? radioNotice : controlNotice));
     }
     const list = shown.map(item => {
-      const radio = item.kind === 'radio';
+      const time = `<time datetime="${new Date(item.date).toISOString()}">${clock(item.date)}</time>`;
+      if (item.kind === 'radio') {
+        const driver = html(driverName(item.driver));
+        const team = html(teamName(item.driver.team) || language('未知车队', 'Unknown team'));
+        const title = language('车队电台', 'Team radio');
+        return `<li>${time}<button type="button" class="live-radio-bar" data-recording="${html(item.url)}" aria-label="${title} · ${driver} · ${team}" aria-pressed="false">` +
+          '<span class="live-radio-icon" aria-hidden="true"></span>' +
+          `<span><strong>${driver}</strong><small>${team}</small></span><span class="live-radio-wave" aria-hidden="true"></span></button></li>`;
+      }
       const flag = ['RED', 'GREEN', 'YELLOW', 'DOUBLE YELLOW', 'CHEQUERED'].includes(item.flag) ? item.flag : '';
-      const heading = radio ? '车队电台' : flag ? '旗况' : '赛会消息';
-      const body = radio ? `<p>${html(driverName(item.driver))}</p><small>${html(teamName(item.driver.team))}</small>` +
-        `<button type="button" class="action outline live-play" data-recording="${html(item.url)}" aria-label="播放车队电台 · ${html(driverName(item.driver))}">播放</button>`
-        : `<p>${html(controlText(item.message))}</p>${item.lap ? `<small>L${html(item.lap)}</small>` : ''}`;
-      return `<li><time datetime="${new Date(item.date).toISOString()}">${clock(item.date)}</time><article>` +
-        `<span class="live-feed-tag" data-kind="${item.kind}"${flag ? ` data-flag="${flag}"` : ''}>${heading}</span>${body}</article></li>`;
+      const heading = flag ? '旗况' : '赛会消息';
+      const key = controlKey(item);
+      const translated = controlText(item.message);
+      const hasTranslation = translated !== item.message;
+      const original = (messageLanguage.get(key) ?? english()) || !hasTranslation;
+      const label = !hasTranslation ? language('翻译', 'Translate') : original ? language('显示译文', 'Show translation') : language('显示原文', 'Show original');
+      const button = `<button type="button" class="live-message-language" data-control-language="${html(key)}" data-original="${original}">${label}</button>`;
+      return `<li><div class="live-feed-meta">${time}${button}</div><article><span class="live-feed-tag"${flag ? ` data-flag="${flag}"` : ''}>${heading}</span>` +
+        `<p lang="${original ? 'en' : 'zh-CN'}">${html(original ? item.message : translated)}</p>${item.lap ? `<small>L${html(item.lap)}</small>` : ''}</article></li>`;
     }).join('');
+    const timeline = byId('liveTimeline');
+    const focused = timeline.contains(document.activeElement) ? document.activeElement.dataset : null;
     setMarkup('liveTimeline', `<ul class="live-feed">${list}</ul>`);
+    if (focused?.controlLanguage && document.activeElement === document.body) {
+      [...timeline.querySelectorAll('[data-control-language]')].find(button => button.dataset.controlLanguage === focused.controlLanguage)?.focus({ preventScroll: true });
+    }
+    updateRadioBars(document.activeElement === document.body ? focused?.recording : null);
   }
 
   function drawBulletins(news, bulletins) {
-    const items = news?.items?.filter(item => item.onSite && item.id) ?? [];
+    const items = news?.items?.filter(item => item.onSite && item.id || link(item.url)) ?? [];
     setMarkup('liveHeadlines', items.length ? `<ul class="live-feed live-articles">${items.map(item => {
       const translated = !english() && item.titleZh;
-      return `<li><div><button type="button" class="live-news-button" data-news-entry="${html(item.id || '')}" lang="${translated ? 'zh-CN' : 'en'}">${html(translated || item.title)}</button><small>${html(item.source)} · <time datetime="${new Date(item.date).toISOString()}">${dateTime(item.date)}</time></small></div></li>`;
+      const lang = translated ? 'zh-CN' : 'en';
+      const title = html(translated || item.title);
+      const entry = item.onSite && item.id ? `<button type="button" class="live-news-button" data-news-entry="${html(item.id)}" lang="${lang}">${title}</button>`
+        : `<a href="${html(link(item.url))}" target="_blank" rel="noopener noreferrer" lang="${lang}">${title}</a>`;
+      return `<li><div>${entry}<small>${html(item.source)} · <time datetime="${new Date(item.date).toISOString()}">${dateTime(item.date)}</time></small></div></li>`;
     }).join('')}</ul>` : empty(news?.scope === 'unavailable' ? '新闻来源暂不可用' : '暂无最新报道'));
-    const scope = items.length ? news.scope === 'session' ? '本站相关报道' : '近期 F1 报道' : '';
+    const scope = items.length ? news.scope === 'session' ? '本场相关报道' : '近期 F1 报道' : '';
     setText('liveNewsScope', scope);
     byId('liveNewsScope').hidden = !scope;
 
@@ -375,6 +730,9 @@
     setText('liveOfficialCoverage', coverage ? 'F1 官方赛况报道' : 'F1 官方新闻');
 
     const fia = (bulletins?.items ?? []).filter(item => link(item.url));
+    const names = [...new Set([...(fia.length ? ['FIA'] : []), ...items.map(item => item.source).filter(Boolean)])];
+    setText('liveInfoSources', names.length ? `${language('资讯来源', 'News sources')} · ${names.join('、')}` : '');
+    byId('liveInfoSources').hidden = !names.length;
     byId('liveFiaSource').href = link(bulletins?.source) || 'https://www.fia.com/documents/formula-1';
     setMarkup('liveBulletins', fia.length ? `<ul class="live-feed live-articles">${fia.map(item =>
       `<li><div><a href="${html(item.url)}" target="_blank" rel="noopener" lang="en">${html(item.title)}</a><small><time datetime="${new Date(item.date).toISOString()}">${dateTime(item.date)}</time></small></div></li>`).join('')}</ul>`
@@ -385,11 +743,14 @@
     if (!(session || liveSession) || sameSession(session, liveSession)) return;
     liveSession = session;
     livePacket = liveLayout = undefined;
-    liveUnavailable = false;
-    followFeed(session);
+    liveUnavailable = liveFailed = false;
+    sectorBests.clear();
+    qualifyingEvents.clear();
+    qualifyingProgress = undefined;
+    followFeed(document.hidden ? undefined : session);
   }
 
-  function drawMap(session, layout, isLive) {
+  function drawMap(session, layout, isLive, timingLive) {
     const hasOutline = Boolean(layout?.x?.length);
     const map = byId('liveTrackLayout');
     const course = sessionCircuit(session)?.[0];
@@ -399,6 +760,7 @@
       ? `https://media.formula1.com/image/upload/c_fit,h_704/q_auto/common/f1/${season}/track/${season}track${code}detailed.webp` : '';
     const frame = byId('liveCircuitFrame');
     frame.hidden = !hasOutline;
+    byId('liveMapControls').hidden = !hasOutline;
     if (url && map.getAttribute('src') !== url) {
       map.hidden = false;
       map.src = url;
@@ -406,19 +768,20 @@
       map.hidden = true;
       map.removeAttribute('src');
     }
-    const packet = isLive && hasOutline ? livePacket : undefined;
+    const packet = timingLive && hasOutline ? livePacket : undefined;
     if (paintedLayout !== layout || paintedPacket !== packet) {
       paintedLayout = layout;
       paintedPacket = packet;
-      circuitMap.layout(layout);
+      const sectorLengths = window.F1_CONTENT_EXTRAS.sectors?.[course]?.lengths;
+      circuitMap.layout(layout, sectorLengths);
       circuitMap.drawPositions(packet);
     }
     const status = byId('liveMapStatus');
+    const waitingForPosition = liveUnavailable || (livePacket && !timingLive) ? '位置数据暂未更新' : '等待本场车手位置';
     const message = !hasOutline && map.hidden ? '等待赛道地图'
-      : isLive && (!packet || !hasOutline) ? liveUnavailable ? '位置数据暂未更新' : '等待本场车手位置' : '';
+      : isLive && !packet ? waitingForPosition : '';
     status.hidden = !message;
     setText(status.id, message);
-    setText('liveMapCaption', packet ? '位置按小段计时估算' : hasOutline ? '轮廓与弯角' : map.hidden ? '' : '官方赛道布局');
   }
 
   const flags = {
@@ -431,80 +794,188 @@
     flag.dataset.flag = packet?.flag ?? '';
     flag.hidden = !state;
     setText(flag.id, state);
-    const lap = byId('liveLapStatus');
-    lap.hidden = !packet?.lap;
-    setText(lap.id, packet?.lap ? 'L' + packet.lap + (packet.totalLaps ? ' / ' + packet.totalLaps : '') : '');
+  }
+
+  function isTimingLive(mode) {
+    return mode === 'live' && !liveFailed && isFresh(livePacket) && livePacket.status === 'Started';
+  }
+
+  function drawBackup(show) {
+    const backup = byId('liveBackup');
+    const frame = backup.querySelector('iframe');
+    backup.hidden = !show;
+    byId('liveTiming').hidden = show;
+    if (!show) {
+      frame?.remove();
+      return;
+    }
+    byId('liveQualifyingGuide').hidden = true;
+    byId('liveSectorKey').hidden = true;
+    if (frame) return;
+    const embed = document.createElement('iframe');
+    embed.title = language('F1 Live Data 备用计时', 'F1 Live Data fallback timing');
+    embed.referrerPolicy = 'no-referrer';
+    embed.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+    embed.src = 'https://www.f1livedata.com/';
+    backup.prepend(embed);
+  }
+
+  function drawSourceStatus(backup, archive, timingLive, isHistory) {
+    if (backup) {
+      setText('liveSourceStatus', livePacket
+        ? language('计时榜：F1 Live Data 备用看板；本地面板：TELOS 最后收到的数据。', 'Timing board: F1 Live Data fallback. Local panels: last received TELOS data.')
+        : language('计时榜：F1 Live Data 备用看板。', 'Timing board: F1 Live Data fallback.'));
+      return;
+    }
+    const source = snapshot?.session?.radioOnly ? language('当前来源：F1Archive 电台档案', 'Source: F1Archive team radio')
+      : isHistory ? archive ? language('当前来源：OpenF1 历史归档', 'Source: OpenF1 historical archive') : ''
+      : archive ? language('当前来源：OpenF1 同场归档', 'Source: OpenF1 session archive')
+      : timingLive ? language('当前来源：TELOS 实时计时', 'Source: TELOS live timing')
+        : livePacket ? language('当前来源：TELOS 最后快照', 'Source: last TELOS snapshot')
+          : language('当前来源：等待本场计时', 'Source: waiting for this session');
+    setText('liveSourceStatus', source);
   }
 
   function draw() {
-    const { session, phase, mode, news, bulletins, layout, generatedAt, scheduleUnavailable, archiveUnavailable } = snapshot ?? {};
-    const isLive = mode === 'live' || mode === 'settling';
-    activeFeed(isLive && !document.hidden ? session : undefined);
-    const details = livePacket
-      ? { ...livePacket, session, controlAvailable: true, radioAvailable: true }
-      : snapshot?.details;
-    currentDetails = details;
+    const { index, session, phase, mode, news, bulletins, layout, generatedAt, scheduleUnavailable, archiveUnavailable } = snapshot ?? {};
+    const isLive = phase === 'live';
+    const isHistory = phase === 'history';
+    const hasArchiveTiming = Boolean(snapshot?.details?.rows?.length);
+    activeFeed(isLive ? session : undefined);
+    const timingLive = isTimingLive(mode);
+    const lastQualifyingPartEnded = qualifyingProgress?.part === 2 && qualifyingProgress.state === 'ended';
+    const timingFinished = finishedStates.has(livePacket?.status) && (!isQualifying(session) || lastQualifyingPartEnded);
+    const usingArchive = hasArchiveTiming && !timingLive;
+    const useBackup = Boolean(isLive && liveFailed && !usingArchive && !timingFinished);
+    const timeline = isHistory ? playbackTimeline(snapshot?.details) : undefined;
+    if (timeline) replayOffset = Math.min(replayOffset, timeline.end - timeline.start);
+    else replayPlaying = false;
+    const details = isHistory ? replayFrame(snapshot?.details)
+      : livePacket && !usingArchive ? { ...livePacket, session, qualifying: qualifyingProgress, controlAvailable: true, radioAvailable: true }
+        : snapshot?.details;
+    const radio = sameSession(index?.liveRadio?.session, session) ? index.liveRadio.clips : undefined;
+    currentDetails = isLive ? mergeLiveRadio(details, radio, session) : details;
     const focus = document.activeElement;
-    const focusMoves = session ? gallery.contains(focus) : raceData.contains(focus);
-    const returningToGallery = !session && gallery.hidden;
-    byId('liveGalleryData').hidden = !snapshot?.index?.archives?.length;
-    byId('liveBackGallery').hidden = phase !== 'archive';
-    gallery.hidden = Boolean(session);
+    const focusMoves = session ? idle.contains(focus) : raceData.contains(focus);
+    const returningToIdle = !session && idle.hidden;
+    idle.hidden = Boolean(session);
     raceData.hidden = !session;
     byId('liveSourceNotes').hidden = !session;
 
     if (!session) {
-      if (returningToGallery) leaveScreenFocus();
+      drawBackup(false);
+      if (returningToIdle) leaveScreenFocus();
       circuitMap.drawPositions(null);
       paintedPacket = undefined;
       if (recording) stopAudio();
-      drawGallery();
-      if (focusMoves) byId('liveGalleryTitle').focus({ preventScroll: true });
+      drawIdle(index, scheduleUnavailable);
+      if (focusMoves) byId('liveIdleTitle').focus({ preventScroll: true });
       return;
     }
 
-    photoRequest = null;
-    liveGrid.dataset.phase = phase;
+    setText('liveHeading', isHistory ? '历史赛况' : '比赛实况');
+    const back = byId('liveBackHistory');
+    back.hidden = !isHistory;
+    if (isHistory) setText(back.id, sessionWindow(index.schedule, Date.now()) ? '返回实况' : '返回历史结果');
+    drawReplayControls(timeline);
     liveGrid.dataset.feed = details?.rows.length ? 'ready' : 'waiting';
-    drawMap(session, liveLayout ?? layout, isLive);
-    drawTrackState(livePacket);
-    byId('liveQualifyingDetails').hidden = !isLive || !/qualifying|shootout/i.test(session.name);
-    setText('liveState', states[phase]);
-    byId('liveState').dataset.state = phase;
+    drawMap(session, liveLayout ?? layout, isLive && !timingFinished, timingLive);
+    drawTrackState(timingLive ? livePacket : null);
+    byId('liveQualifyingDetails').hidden = !isLive || !isQualifying(session);
+    const timingState = useBackup ? '已切换备用计时' : usingArchive ? '同场归档' : timingFinished ? '计时已结束' : livePacket ? '计时暂未更新'
+      : liveUnavailable ? '计时源暂不可用' : '等待本场计时数据';
+    const historicalState = timeline ? '计时回放' : details ? session.radioOnly ? '电台档案' : '赛后快照'
+      : archiveUnavailable ? '归档暂不可用' : '正在读取历史赛况';
+    setText('liveState', isHistory ? historicalState : timingLive ? '赛中实况' : timingState);
+    const timingStyle = timingFinished ? 'post' : 'waiting';
+    byId('liveState').dataset.state = timingLive ? 'live' : phase === 'live' ? timingStyle : phase;
     if (focusMoves) raceData.querySelector('h1').focus({ preventScroll: true });
     setText('liveRound', session ? sessionLabel(session) : '计时与赛况');
     setText('liveSchedule', session ? `计划开赛 · ${dateTime(session.startsAt)} · 北京时区` : '');
-    setText('liveMeta', details?.updatedAt ? `数据更新 ${dateTime(details.updatedAt)} · 北京时区` : '');
+    const stamp = details?.cursor ?? (isHistory || usingArchive ? details?.updatedAt : livePacket?.at);
+    const updated = stamp ? details?.cursor != null || !(isHistory || usingArchive) ? clock(stamp) : dateTime(stamp) : '';
+    const meta = byId('liveMeta');
+    byId('liveUpdatedLine').hidden = !stamp;
+    if (stamp) meta.dateTime = new Date(stamp).toISOString();
+    const updateLabel = timeline ? language('回放时间', 'Replay time') : isHistory || usingArchive
+      ? language('归档时间', 'Archive time') : language('数据更新', 'Data updated');
+    setText('liveUpdateLabel', updateLabel);
+    meta.title = `${updateLabel} · ${language('北京时间', 'Beijing time')}`;
+    setText('liveMeta', updated);
+    const stale = !usingArchive && (liveFailed || Boolean(livePacket && !isFresh(livePacket)));
+    refreshButton.dataset.stale = String(stale);
+    byId('liveOldData').hidden = !stale;
+    setText('liveOldData', livePacket ? '数据较旧' : '数据暂不可用');
     const notice = scheduleUnavailable && session ? '赛程更新暂不可用，按上次加载的赛程显示。'
-      : archiveUnavailable && details ? '快照更新暂不可用，已保留本场上次加载的赛况。' : '';
+      : archiveUnavailable ? details ? '快照更新暂不可用，已保留本场上次加载的赛况。' : '本场归档暂不可用，可以点击刷新重试。' : '';
     setText('liveNotice', notice);
     byId('liveNotice').hidden = !notice;
 
     if (!details?.rows.some(row => row.driver.number === driverFocus)) driverFocus = details?.rows[0]?.driver.number;
-    drawMetrics(details);
-    drawTiming(details, mode);
+    drawMetrics(session, details, timingLive);
+    drawTiming(details, timingLive, Boolean(livePacket && !usingArchive));
+    drawBackup(useBackup);
+    if (useBackup) setText('liveTimingCaption', language('F1 Live Data 备用计时', 'F1 Live Data fallback timing'));
+    drawSourceStatus(useBackup, isHistory ? Boolean(details) : usingArchive, timingLive, isHistory);
+    drawGapStrip(details, timingLive || (isHistory && replayPlaying));
     drawDriver(details);
-    drawTimeline(details, isLive);
+    drawTimeline(currentDetails, isLive);
     drawBulletins(news, bulletins);
     const timestamp = byId('liveSnapshotAt');
-    timestamp.hidden = !news?.items?.length || !Number.isFinite(generatedAt);
+    timestamp.hidden = isHistory || !(news?.items?.length || bulletins?.items?.length) || !Number.isFinite(generatedAt);
     if (!timestamp.hidden) setText('liveSnapshotAt', `资讯快照发布于 · ${dateTime(generatedAt)} · 北京时区`);
   }
 
+  function updateRadioBars(focused) {
+    const progress = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.currentTime / audio.duration : 0;
+    for (const bar of byId('liveTimeline').querySelectorAll('[data-recording]')) {
+      const selected = bar.dataset.recording === recording?.url;
+      bar.toggleAttribute('data-unavailable', failedRecordings.has(bar.dataset.recording));
+      bar.setAttribute('aria-pressed', String(selected && !audio.paused && !audio.ended));
+      bar.style.setProperty('--radio-progress', selected ? `${progress * 100}%` : '0%');
+      if (bar.dataset.recording === focused) bar.focus({ preventScroll: true });
+    }
+  }
+
   function stopAudio() {
-    audio.pause();
     if (recording) {
+      recording = null;
+      recordingSources = [];
+      audio.pause();
       audio.removeAttribute('src');
       audio.load();
-      recording = null;
     }
-    byId('livePlayer').hidden = true;
+    byId('liveAudioFailure').hidden = true;
+    updateRadioBars();
+  }
+
+  function playRecording() {
+    const selected = recording;
+    const source = recordingSources[0];
+    if (!selected || !source) return;
+    if (audio.src !== source || audio.error) audio.src = source;
+    if (audio.ended) audio.currentTime = 0;
+    audio.play().catch(error => {
+      if (recording === selected && recordingSources[0] === source && error.name !== 'AbortError') {
+        if (error.name === 'NotAllowedError') showAudioFailure();
+        else tryNextRecordingSource();
+      }
+    });
+  }
+
+  function tryNextRecordingSource() {
+    if (!recording || !recordingSources.length) return;
+    recordingSources.shift();
+    if (recordingSources.length) playRecording();
+    else showAudioFailure();
   }
 
   function showAudioFailure() {
-    if (!recording || byId('livePlayer').hidden) return;
-    setText('liveAudioStatus', '这段录音暂时无法播放。');
-    byId('liveAudioStatus').hidden = false;
+    failedRecordings.add(recording.url);
+    const original = byId('liveRecordingLink');
+    original.href = link(recording.originalUrl) || recording.url;
+    byId('liveAudioFailure').hidden = false;
+    updateRadioBars();
   }
 
   function schedule(ms) {
@@ -525,52 +996,51 @@
   }
 
   function sessionWindow(schedule, now) {
-    let pre, post;
     for (const session of schedule) {
-      if (!sessionNames.has(session.name)) continue;
+      if (!sessionNames.has(session.name) || sameSession(session, finishedSession)) continue;
       const { startsAt, endsAt } = session;
-      if (now >= startsAt && now < endsAt) return { session, phase: 'live' };
-      if (now >= startsAt - previewLead && now < startsAt) pre ??= { session, phase: 'pre' };
-      if (now >= endsAt && now < endsAt + reviewDuration) post ??= { session, phase: 'post' };
+      const ongoing = sameSession(session, liveSession) && isTimingLive('live');
+      if (now >= startsAt && (now < endsAt || (ongoing && now < endsAt + reviewDuration))) return session;
     }
-    return pre || post || {};
   }
 
   function scheduledView(index, scheduleUnavailable, downloaded) {
     if (!index) return { scheduleUnavailable };
-    let { session, phase } = sessionWindow(index.schedule, Date.now());
-    if (!session && showRecent && index.archives[0]) {
-      session = index.archives[0];
-      phase = 'archive';
-    }
+    const history = index.archives.find(session => session.key === historyKey)
+      ?? (historyKey && snapshot?.archive?.key === historyKey && snapshot.saved ? snapshot.archive : undefined);
+    const session = history ?? sessionWindow(index.schedule, Date.now());
     if (!session) return { index, scheduleUnavailable };
 
-    const archive = (phase === 'post' || phase === 'archive')
-      ? index.archives.find(candidate => sameSession(candidate, session)) : null;
+    const archive = history ?? index.archives.find(candidate => sameSession(candidate, session));
     const validArchive = sameSession(downloaded?.details?.session, session);
     const lastGood = sameSession(snapshot?.saved?.details?.session, session) ? snapshot.saved : null;
     const saved = archive ? validArchive ? downloaded : lastGood : null;
-    const mode = phase === 'pre' ? 'waiting' : phase === 'post'
-      ? saved ? 'recent' : 'settling' : phase === 'archive' ? 'recent' : 'live';
 
     const context = [...index.schedule, ...index.archives].find(candidate => candidate.startsAt === index.contextStartsAt);
     const sameContext = sameSession(context, session);
-    const sameWeekend = sameContext || (session.meeting != null && session.meeting === context?.meeting);
+    const sameWeekend = !history && (sameContext || (session.meeting != null && session.meeting === context?.meeting));
     const circuitKey = session.circuitKey ?? saved?.details.session.circuitKey;
     const layout = circuitKey && index.layouts?.[`${new Date(session.startsAt).getUTCFullYear()}-${circuitKey}`];
+    const mode = history ? 'history' : 'live';
     return {
-      index, session, phase, mode, archive, saved, details: saved?.details, layout, scheduleUnavailable,
+      index, session, phase: mode, mode, archive, saved, details: saved?.details, layout, scheduleUnavailable,
       generatedAt: index.generatedAt,
-      archiveUnavailable: Boolean(archive && !validArchive && lastGood),
+      archiveUnavailable: Boolean(archive && downloaded !== undefined && !validArchive),
       news: sameWeekend ? { ...index.news, coverage: sameContext ? index.news?.coverage : undefined } : saved?.news,
       bulletins: sameWeekend ? index.bulletins : saved?.bulletins,
     };
   }
 
   function applyView(view) {
-    if (!sameSession(snapshot?.session, view.session)) {
+    if (view.phase !== snapshot?.phase || (view.session && !sameSession(snapshot?.session, view.session))) {
       if (recording) stopAudio();
       driverFocus = undefined;
+      replayOffset = 0;
+      replayPlaying = false;
+      failedRecordings.clear();
+      messageLanguage.clear();
+      byId('liveGapAxis').replaceChildren();
+      byId('liveGapList').scrollLeft = 0;
       setTimelineFilter('all');
     }
     snapshot = view;
@@ -581,7 +1051,6 @@
     if (!visible || document.hidden || !snapshot?.index) return;
     const view = scheduledView(snapshot.index, snapshot.scheduleUnavailable, snapshot.saved);
     if (view.phase !== snapshot.phase || (view.session && !sameSession(view.session, snapshot.session))) {
-      if (view.phase && view.phase !== 'archive') showRecent = false;
       applyView(view);
       refresh();
     }
@@ -599,8 +1068,7 @@
       loaded = await readSnapshot('index', signal).catch(() => null);
       if (request !== pending) return;
       const index = loaded ?? snapshot?.index;
-      const view = scheduledView(index, !loaded, snapshot?.saved);
-      if (view.phase && view.phase !== 'archive') showRecent = false;
+      const view = scheduledView(index, !loaded, snapshot?.saved ?? undefined);
       applyView(view);
       if (view.archive) {
         const downloaded = await readSnapshot(view.archive.key, signal).catch(() => null);
@@ -626,9 +1094,8 @@
 
   function hide() {
     visible = false;
-    photoRequest = null;
-    clearInterval(galleryTimer);
-    clearInterval(countdownTimer);
+    drawBackup(false);
+    clearInterval(viewTimer);
     clearTimeout(timer);
     request?.abort();
     request = null;
@@ -643,30 +1110,70 @@
   function show() {
     if (visible) return;
     snapshot = null;
-    showRecent = false;
+    historyKey = undefined;
+    byId('liveHistory').open = false;
     visible = true;
-    galleryTimer = setInterval(() => { if (!galleryPaused) displayGallery(1); }, 7000);
-    countdownTimer = setInterval(() => {
+    viewTimer = setInterval(() => {
       syncSessionWindow();
-      updateCountdown();
+      if (document.hidden) return;
+      if (snapshot?.phase === 'live') drawMetrics(snapshot.session, currentDetails, isTimingLive(snapshot.mode));
+      else if (snapshot?.phase === 'history') {
+        const timeline = playbackTimeline(snapshot.details);
+        if (replayPlaying && timeline) {
+          const duration = timeline.end - timeline.start;
+          replayOffset = Math.min(duration, replayOffset + Number(byId('liveReplaySpeed').value) * 1000);
+          if (replayOffset === duration) replayPlaying = false;
+          draw();
+        } else {
+          setText('liveBackHistory', sessionWindow(snapshot.index.schedule, Date.now()) ? '返回实况' : '返回历史结果');
+        }
+      } else drawCountdown();
     }, 1000);
     draw();
     refresh();
   }
 
-  refreshButton.addEventListener('click', refresh);
-  for (const [id, open] of [['liveGalleryData', true], ['liveBackGallery', false]]) {
-    byId(id).addEventListener('click', () => {
-      showRecent = open;
-      applyView(scheduledView(snapshot?.index, snapshot?.scheduleUnavailable, snapshot?.saved));
-      refresh();
-    });
+  refreshButton.addEventListener('click', () => {
+    followFeed.refresh();
+    refresh();
+  });
+
+  function chooseHistory(key) {
+    const previous = historyKey;
+    historyKey = key;
+    request?.abort();
+    request = null;
+    refreshButton.removeAttribute('aria-busy');
+    applyView(scheduledView(snapshot?.index, snapshot?.scheduleUnavailable, snapshot?.saved ?? undefined));
+    if (key) screen.scrollIntoView({ block: 'start' });
+    else if (!snapshot?.session) {
+      const card = byId('liveHistoryList').querySelector(`[data-history-key="${previous}"]`);
+      (card ?? byId('liveHistoryToggle')).focus();
+    }
+    refresh();
   }
 
+  byId('liveBackHistory').addEventListener('click', () => chooseHistory(undefined));
+  byId('liveReplayPlay').addEventListener('click', () => {
+    const timeline = playbackTimeline(snapshot?.details);
+    if (!timeline) return;
+    replayPlaying = !replayPlaying;
+    if (replayPlaying && replayOffset >= timeline.end - timeline.start) replayOffset = 0;
+    draw();
+  });
+  byId('liveReplaySeek').addEventListener('input', event => {
+    const timeline = playbackTimeline(snapshot?.details);
+    if (!timeline) return;
+    if (recording) stopAudio();
+    replayOffset = Math.min(timeline.end - timeline.start, Number(event.target.value) * 1000);
+    draw();
+  });
   function updateFullscreen() {
     const active = document.fullscreenElement === screen || screen.hasAttribute('data-focus');
     fullscreen.setAttribute('aria-pressed', String(active));
-    setText('liveFullscreen', active ? '退出全屏' : '全屏显示');
+    const label = active ? language('退出全屏', 'Exit full screen') : language('全屏显示', 'Full screen');
+    fullscreen.setAttribute('aria-label', label);
+    fullscreen.title = label;
   }
   fullscreen.hidden = false;
   fullscreen.addEventListener('click', async () => {
@@ -700,11 +1207,33 @@
       button.setAttribute('aria-pressed', String(button.dataset.liveFilter === filter)));
   }
   page.addEventListener('click', event => {
+    const history = event.target.closest('[data-history-key]');
+    if (history) {
+      chooseHistory(history.dataset.historyKey);
+      return;
+    }
+    const zoom = event.target.closest('[data-live-zoom]');
+    if (zoom) {
+      circuitMap.zoom(zoom.dataset.liveZoom);
+      return;
+    }
     const filter = event.target.closest('[data-live-filter]');
     if (filter) {
       setTimelineFilter(filter.dataset.liveFilter);
-      drawTimeline(currentDetails, ['live', 'settling'].includes(snapshot?.mode));
+      drawTimeline(currentDetails, snapshot?.mode === 'live');
       byId('liveTimeline').scrollTop = 0;
+      return;
+    }
+    const languageButton = event.target.closest('[data-control-language]');
+    if (languageButton) {
+      const key = languageButton.dataset.controlLanguage;
+      const original = languageButton.dataset.original === 'true';
+      messageLanguage.set(key, !original);
+      if (original) {
+        const item = currentDetails?.events?.find(item => controlKey(item) === key);
+        if (item) translateControlMessages([item], true);
+      }
+      drawTimeline(currentDetails, snapshot?.mode === 'live');
       return;
     }
     const driver = event.target.closest('[data-live-driver]');
@@ -718,37 +1247,47 @@
       drawDriver(currentDetails);
       return;
     }
-    const play = event.target.closest('[data-recording]');
-    if (!play || !link(play.dataset.recording)) return;
-    recording = currentDetails?.radio.find(clip => clip.url === play.dataset.recording);
-    if (!recording) return;
-    setText('liveRecording', [driverName(recording.driver), clock(recording.date), recording.source].filter(Boolean).join(' · '));
-    const player = byId('livePlayer');
-    player.hidden = false;
-    byId('liveAudioStatus').hidden = true;
-    byId('liveRecordingLink').href = recording.originalUrl || recording.url;
-    if (audio.src !== recording.url) audio.src = recording.url;
-    const selectedRecording = recording;
-    audio.play().catch(error => {
-      if (error.name !== 'AbortError' && recording === selectedRecording) showAudioFailure();
-    });
+    const bar = event.target.closest('[data-recording]');
+    if (!bar || !link(bar.dataset.recording)) return;
+    const selectedRecording = currentDetails?.radio.find(clip => clip.url === bar.dataset.recording);
+    if (!selectedRecording) return;
+    if (recording?.url === selectedRecording.url && !audio.paused && !audio.ended) {
+      audio.pause();
+      return;
+    }
+    if (recording === selectedRecording && recordingSources.length && !audio.error) {
+      playRecording();
+      return;
+    }
+    recording = selectedRecording;
+    const archived = (snapshot?.details?.radio ?? []).find(clip => clip.originalUrl === recording.url);
+    recordingSources = [...new Set([archived?.url, recording.url, recording.originalUrl].map(link).filter(Boolean))];
+    failedRecordings.delete(recording.url);
+    byId('liveAudioFailure').hidden = true;
+    updateRadioBars();
+    playRecording();
   });
-  audio.addEventListener('error', showAudioFailure);
-  audio.addEventListener('playing', () => { byId('liveAudioStatus').hidden = true; });
+  audio.addEventListener('error', () => { if (audio.error) tryNextRecordingSource(); });
+  for (const event of ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata']) {
+    audio.addEventListener(event, () => updateRadioBars());
+  }
   document.addEventListener('visibilitychange', () => {
     if (!visible) return;
     if (document.hidden) {
       clearTimeout(timer);
-      activeFeed(undefined);
+      followFeed(undefined);
     } else {
       syncSessionWindow();
       draw();
+      followFeed(liveSession);
       refresh();
     }
   });
   window.addEventListener('f1:language', () => {
-    if (visible) draw();
-    if (recording) setText('liveRecording', [driverName(recording.driver), clock(recording.date), recording.source].filter(Boolean).join(' · '));
+    if (visible) {
+      updateFullscreen();
+      draw();
+    }
   });
 
   window.F1_LIVE = { show, hide };

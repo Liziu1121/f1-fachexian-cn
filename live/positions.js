@@ -2,6 +2,7 @@
   'use strict';
 
   const source = 'https://f1-fachexian.briskrhubarb8.chatgpt.site/api/';
+  const isFresh = packet => Boolean(packet && Date.now() - packet.at < 15_000);
   const limit = (value, lower, upper) => Math.max(lower, Math.min(upper, value));
   const wrap = (value, length) => ((value % length) + length) % length;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -55,7 +56,7 @@
   function updateCars(rows, course, previous, at, stopped) {
     const cars = new Map();
     for (const row of rows) {
-      const sectors = row.measuredLap?.sectors.flatMap(sector => sector.segments) ?? [];
+      const sectors = row.measuredLap?.sectors?.flatMap(sector => sector?.segments ?? []) ?? [];
       const segment = sectors.findLastIndex(value => value > 0 && value !== 2064);
       const { driver } = row;
       if (row.inPit || row.retired || segment < 0) continue;
@@ -109,6 +110,9 @@
     let layout;
     let project;
     let pixelRatio = 1;
+    let zoom = 1, panX = 0, panY = 0;
+    let sectorEnds;
+    const pointers = new Map();
     let cars = new Map();
     let raf;
 
@@ -117,14 +121,19 @@
       const height = canvas.clientHeight;
       if (!width || !height || !course || !base) return;
       pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = background.width = Math.round(width * pixelRatio);
-      canvas.height = background.height = Math.round(height * pixelRatio);
+      const w = Math.round(width * pixelRatio);
+      const h = Math.round(height * pixelRatio);
+      if (canvas.width !== w || background.width !== w) canvas.width = background.width = w;
+      if (canvas.height !== h || background.height !== h) canvas.height = background.height = h;
 
       const [left, right, top, bottom] = course.bounds;
       const margin = width < 480 ? 44 : 76;
-      const scale = Math.min((width - margin) / (right - left || 1), (height - margin) / (bottom - top || 1));
-      project = ([x, y]) => [(x - (left + right) / 2) * scale + width / 2, (y - (top + bottom) / 2) * scale + height / 2];
-      base.scale(pixelRatio, pixelRatio);
+      const scale = zoom * Math.min((width - margin) / (right - left || 1), (height - margin) / (bottom - top || 1));
+      const cx = width / 2 + panX;
+      const cy = height / 2 + panY;
+      project = ([x, y]) => [(x - (left + right) / 2) * scale + cx, (y - (top + bottom) / 2) * scale + cy];
+      base.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      base.clearRect(0, 0, width, height);
       base.lineJoin = base.lineCap = 'round';
       base.beginPath();
       course.points.forEach((point, index) => {
@@ -132,25 +141,59 @@
         else base.lineTo(...project(point));
       });
       base.closePath();
-      for (const [color, thickness] of [['#203541', 15], ['#495b65', 8], ['#c6d3da', 2.5]]) {
+      for (const [color, thickness] of [['#101724', 18], ['#425c70', 13], ['#202c3a', 9], ['#859eb3', 2.5]]) {
         base.strokeStyle = color;
         base.lineWidth = thickness;
         base.stroke();
       }
-      base.font = '600 10px ui-monospace, monospace';
+      if (sectorEnds) {
+        let from = 0;
+        for (const [index, color] of ['#55d5b5', '#75a9ff', '#e9b46c'].entries()) {
+          const to = sectorEnds[index];
+          base.beginPath();
+          base.moveTo(...project(trackPoint(course, from)));
+          course.points.forEach((point, index) => {
+            const distance = course.distance[index];
+            if (distance > from && distance < to) base.lineTo(...project(point));
+          });
+          base.lineTo(...project(trackPoint(course, to)));
+          base.strokeStyle = color;
+          base.lineWidth = 2.5;
+          base.stroke();
+          from = to;
+        }
+      }
+      const [sx, sy] = project(course.points[0]);
+      const [nx, ny] = project(trackPoint(course, course.length * .009));
+      base.save();
+      base.translate(sx, sy);
+      base.rotate(Math.atan2(ny - sy, nx - sx));
+      for (let i = 0; i < 5; i++) {
+        base.fillStyle = i % 2 ? '#19212e' : '#eff5fc';
+        base.fillRect(-4, -10 + i * 4, 4, 4);
+        base.fillStyle = i % 2 ? '#eff5fc' : '#19212e';
+        base.fillRect(0, -10 + i * 4, 4, 4);
+      }
+      base.restore();
+      base.font = '650 12px ui-monospace, monospace';
       base.textBaseline = 'middle';
       base.textAlign = 'center';
       for (const corner of course.corners) {
         const [x, y] = project(corner.point);
-        const dx = x - width / 2;
-        const dy = y - height / 2;
+        const dx = x - cx;
+        const dy = y - cy;
         const length = Math.hypot(dx, dy) || 1;
         base.fillStyle = '#6f8c9c';
         base.beginPath();
         base.arc(x, y, 2.8, 0, 2 * Math.PI);
         base.fill();
-        base.fillStyle = '#a4b9c7';
-        base.fillText(corner.label, x + dx / length * 12, y + dy / length * 12);
+        const labelX = x + dx / length * 15;
+        const labelY = y + dy / length * 15;
+        base.strokeStyle = '#14212e';
+        base.lineWidth = 3;
+        base.strokeText(corner.label, labelX, labelY);
+        base.fillStyle = '#dbe8f5';
+        base.fillText(corner.label, labelX, labelY);
       }
       draw(performance.now());
     }
@@ -168,13 +211,13 @@
         const { driver } = car;
         const color = /^#[0-9a-f]{6}$/i.test(driver.color) ? driver.color : '#a2b2c4';
         context.beginPath();
-        context.arc(x, y, 7, 0, 2 * Math.PI);
+        context.arc(x, y, 10, 0, 2 * Math.PI);
         context.fillStyle = '#101720';
         context.fill();
         context.strokeStyle = color;
-        context.lineWidth = 2;
+        context.lineWidth = 2.5;
         context.stroke();
-        context.font = '700 8px ui-monospace, monospace';
+        context.font = '800 11px ui-monospace, monospace';
         context.fillStyle = '#f4f7fa';
         context.fillText(driver.number, x, y + .5);
       }
@@ -189,17 +232,81 @@
       }
     }
 
+    function zoomAt(factor, x = canvas.clientWidth / 2, y = canvas.clientHeight / 2) {
+      const next = limit(zoom * factor, .65, 4);
+      const ratio = next / zoom;
+      panX += (x - canvas.clientWidth / 2 - panX) * (1 - ratio);
+      panY += (y - canvas.clientHeight / 2 - panY) * (1 - ratio);
+      zoom = next;
+    }
+
+    function zoomBy(action) {
+      if (action === 'reset') {
+        zoom = 1;
+        panX = panY = 0;
+      } else zoomAt(action === 'in' ? 1.25 : .8);
+      resize();
+    }
+
+    const point = event => {
+      const bounds = canvas.getBoundingClientRect();
+      return [event.clientX - bounds.left, event.clientY - bounds.top];
+    };
+    canvas.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || pointers.size >= 2) return;
+      canvas.setPointerCapture(event.pointerId);
+      pointers.set(event.pointerId, point(event));
+    });
+    canvas.addEventListener('pointermove', event => {
+      const previous = pointers.get(event.pointerId);
+      if (!previous) return;
+      const [x, y] = point(event);
+      const [px, py] = previous;
+      const other = [...pointers.values()].find(value => value !== previous);
+      if (other) {
+        const [ox, oy] = other;
+        const before = Math.hypot(px - ox, py - oy);
+        if (before > 0) zoomAt(Math.hypot(x - ox, y - oy) / before, (px + ox) / 2, (py + oy) / 2);
+      }
+      const divisor = other ? 2 : 1;
+      panX += (x - px) / divisor;
+      panY += (y - py) / divisor;
+      pointers.set(event.pointerId, [x, y]);
+      resize();
+    });
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      canvas.addEventListener(event, event => pointers.delete(event.pointerId));
+    }
+    canvas.addEventListener('wheel', event => {
+      if (!course || !event.deltaY) return;
+      event.preventDefault();
+      zoomAt(event.deltaY < 0 ? 1.13 : 1 / 1.13, ...point(event));
+      resize();
+    }, { passive: false });
+    canvas.addEventListener('keydown', event => {
+      const action = { '+': 'in', '=': 'in', '-': 'out', '0': 'reset' }[event.key];
+      if (!action) return;
+      event.preventDefault();
+      zoomBy(action);
+    });
+
     new ResizeObserver(resize).observe(canvas);
     reduced.addEventListener('change', () => draw(performance.now()));
     return {
-      layout(next) {
+      layout(next, sectorLengths) {
         if (next === layout) return;
         layout = next;
         course = next?.x?.length > 2 ? courseGeometry(next) : null;
+        sectorEnds = null;
+        const total = sectorLengths?.reduce((sum, value) => sum + value, 0);
+        if (course && sectorLengths?.length === 3 && total > 0) {
+          sectorEnds = [sectorLengths[0] / total * course.length, (total - sectorLengths[2]) / total * course.length, course.length];
+        }
         cars.clear();
         project = undefined;
-        resize();
+        zoomBy('reset');
       },
+      zoom: zoomBy,
       drawPositions(packet) {
         if (!course) return;
         const paused = packet && (packet.status !== 'Started' || packet.flag === '5');
@@ -214,7 +321,10 @@
     let pending;
     let timer;
     let failures = 0;
+    let failed = false;
+    let recovered = 0;
     let lastPacket;
+    let published;
     let layout;
     let layoutKey;
     const geometries = new Map();
@@ -228,9 +338,18 @@
     }
 
     const matches = (packet, session) => Boolean(packet && Array.isArray(packet.rows) && packet.rows.length &&
-      Number.isFinite(packet.at) && Date.now() - packet.at < 15_000 && packet.at <= Date.now() + 4000 &&
+      packet.rows.every(row => Number.isInteger(row?.driver?.number) && row.driver.number > 0) &&
+      (packet.events == null || Array.isArray(packet.events)) && (packet.radio == null || Array.isArray(packet.radio)) &&
+      Number.isFinite(packet.at) && packet.at > 0 && packet.at <= Date.now() + 4000 &&
       Math.abs(packet.startsAt - session.startsAt) <= 15 * 60_000 &&
       typeof packet.name === 'string' && packet.name.replace('Shootout', 'Qualifying') === session.name.replace('Shootout', 'Qualifying'));
+
+    function publish() {
+      const unavailable = !isFresh(lastPacket);
+      if (published && published.packet === lastPacket && published.layout === layout && published.unavailable === unavailable && published.failed === failed) return;
+      published = { packet: lastPacket, layout, unavailable, failed };
+      onUpdate(lastPacket, layout, unavailable, failed);
+    }
 
     async function poll() {
       const session = active;
@@ -239,17 +358,23 @@
       pending = controller;
       try {
         const packet = await json('live-race', controller.signal);
-        if (!matches(packet, session)) throw new Error('Session mismatch or stale data');
+        if (!matches(packet, session)) throw new Error('Session mismatch or invalid data');
         if (controller.signal.aborted) return;
         failures = 0;
-        if (packet.at !== lastPacket?.at) {
-          lastPacket = packet;
-          onUpdate(packet, layout);
+        const updated = !lastPacket || packet.at > lastPacket.at;
+        if (updated) lastPacket = packet;
+        if (!isFresh(lastPacket) && lastPacket.status === 'Started') {
+          failed = true;
+          recovered = 0;
+        } else if (failed && updated && isFresh(lastPacket) && ++recovered >= 2) {
+          failed = false;
         }
-        const key = `${packet.year}-${packet.circuit}`;
+        publish();
+        const { year, circuit } = lastPacket;
+        const key = `${year}-${circuit}`;
         if (layoutKey !== key) {
           if (!geometries.has(key)) {
-            const query = new URLSearchParams({ year: packet.year, circuit: packet.circuit });
+            const query = new URLSearchParams({ year, circuit });
             const course = await json('live-circuit?' + query, controller.signal).catch(() => null);
             if (course) geometries.set(key, course);
           }
@@ -257,16 +382,15 @@
           if (geometries.has(key)) {
             layout = geometries.get(key);
             layoutKey = key;
-            onUpdate(packet, layout);
+            publish();
           }
         }
       } catch {
         if (controller.signal.aborted) return;
         failures++;
-        if (lastPacket && Date.now() - lastPacket.at >= 12_000) {
-          lastPacket = undefined;
-          onUpdate(null, layout, true);
-        } else if (failures === 2 && !lastPacket) onUpdate(null, layout, true);
+        failed = true;
+        recovered = 0;
+        publish();
       } finally {
         if (pending === controller) {
           pending = null;
@@ -275,17 +399,25 @@
       }
     }
 
-    return next => {
+    function select(next) {
       if (next?.startsAt === active?.startsAt && next?.name === active?.name) return;
       pending?.abort();
       pending = null;
       clearTimeout(timer);
       active = next;
-      failures = 0;
-      lastPacket = layout = layoutKey = undefined;
+      failures = recovered = 0;
+      failed = false;
+      lastPacket = layout = layoutKey = published = undefined;
       if (next) poll();
+    }
+
+    select.refresh = () => {
+      if (pending) return;
+      clearTimeout(timer);
+      poll();
     };
+    return select;
   }
 
-  window.F1_LIVE_POSITIONS = { painter, follow };
+  window.F1_LIVE_POSITIONS = { painter, follow, isFresh };
 })();

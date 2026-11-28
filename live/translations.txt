@@ -96,7 +96,6 @@ OpenF1 数据说明|OpenF1 data documentation
 轮胎策略|Tyre strategy
 暂无车手分段和策略数据|Driver splits and strategy are unavailable
 赛道轮廓和弯角编号|Circuit outline and corner numbers
-轮廓与弯角|Layout and corners
 赛况流|Session feed
 筛选赛况流|Filter session feed
 新通知出现后会在这里短暂显示。|New notifications appear here briefly.
@@ -167,7 +166,48 @@ Turn One 赛道数据|Turn One circuit data
 赛前准备|Pre-session
 赛后回顾|Post-session
 赛中计时和赛会消息来自 TELOS。车手位置按小段计时估算，圈速、轮胎、天气及已发布电台的赛后快照来自 OpenF1。|TELOS provides live timing and race control. Car positions are estimated from mini-sector timing. OpenF1 supplies post-session lap, tyre, weather and published radio data.
-位置按小段计时估算|Positions estimated from mini-sector timing
 等待本场车手位置|Waiting for driver positions
 位置数据暂未更新|Position updates paused
 等待本场计时数据|Waiting for current-session timing
+计时已结束|Timing has ended
+计时暂未更新|Timing updates paused
+本场最后一次计时|Latest timing received for this session
+赛道当地时间|Local track time
+计时段|Qualifying segment
+排位倒计时根据赛会消息和各节规定时长估算。|Qualifying countdown is estimated from race control messages and regulated segment lengths.
+车手位置按小段计时估算。|Car positions are estimated from mini-sector timing.
+最佳分段优先使用数据源提供的成绩，否则显示本场已收到的最快分段。|Best sectors use provider records where available, or the fastest splits received for this session.
+当前分段 / 车手最佳|Current sectors / driver best
+数据较旧|Stale data
+数据暂不可用|Data unavailable
+已切换备用计时|Switched to fallback timing
+同场归档|Session archive
+赛事实时资讯|Race weekend news
+本场相关报道|Session coverage
+单独打开 F1 Live Data|Open F1 Live Data separately
+缩小|Zoom out
+放大|Zoom in
+重置地图|Reset map
+赛道地图。拖拽移动，滚轮或加减键缩放，按 0 重置。|Circuit map. Drag to pan, use the wheel or plus and minus to zoom, and press 0 to reset.
+暂无进行中的场次|No session in progress
+下一场|Next session
+北京时间|Beijing time
+比赛周末赛程|Race weekend schedule
+查看历史结果|View past results
+历史赛况|Session history
+返回历史结果|Back to past results
+返回实况|Back to live timing
+计时回放|Timing replay
+赛后快照|Post-session snapshot
+电台档案|Radio archive
+归档暂不可用|Archive unavailable
+正在读取历史赛况|Loading archived session
+暂无归档排名|No archived standings
+按逐圈记录回放|Replay of recorded lap timing
+播放回放|Play replay
+暂停回放|Pause replay
+回放进度|Replay position
+回放速度|Playback speed
+本场归档暂不可用，可以点击刷新重试。|The session archive is unavailable. Refresh to retry.
+赛后快照 · 最快圈分段|Post-session snapshot · Fastest lap sectors
+这条电台的音源暂不可用。|Audio for this radio message is temporarily unavailable.
