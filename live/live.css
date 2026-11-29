@@ -422,3 +422,13 @@ body:has(.live-screen[data-focus]) { overflow: hidden; }
 }
 #news [data-photo-kind="circuit"] > img { object-fit: contain; background: var(--panel-soft); }
 #news .news-detail [data-photo-kind="circuit"] > img { max-height: 320px; }
+
+.champion-banner[data-kind="team"]:not(:has(.champion-image)) {
+  grid-template-columns: minmax(0, 1fr) minmax(114px, 20%);
+}
+@media (max-width: 620px) {
+  .champion-banner[data-kind="team"]:not(:has(.champion-image)) .champion-copy {
+    grid-column: auto;
+    padding-bottom: clamp(14px, 3vw, 32px);
+  }
+}
