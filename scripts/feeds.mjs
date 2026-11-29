@@ -112,15 +112,15 @@ async function officialHeadlines(feed) {
 }
 
 const headlines = cache(async feed => {
-  const sources = await Promise.allSettled([officialHeadlines(feed), ...(feed ? [] : [publisherHeadlines()])]);
+  const sources = await Promise.allSettled([officialHeadlines(feed), publisherHeadlines()]);
   if (sources.every(source => source.status === 'rejected')) throw new Error('News feeds unavailable');
   return sources.flatMap(source => source.status === 'fulfilled' ? source.value : []);
 }, 120_000);
 
 export async function liveNews(session, now, feed) {
   try {
-    const articles = (await headlines(feed)).filter(item => item.onSite);
-    const terms = [session?.location, session?.circuit]
+    const articles = await headlines(feed);
+    const terms = [session?.location, session?.circuit, session?.country]
       .filter(value => value && value.length >= 4).map(value => value.toLowerCase());
     const matches = articles.filter(item => item.date >= session?.startsAt - 72 * 3600_000
       && item.date <= session?.endsAt + 36 * 3600_000
@@ -131,14 +131,17 @@ export async function liveNews(session, now, feed) {
       && item.date >= session.startsAt - 3600_000 && item.date <= session.endsAt);
     const titles = new Set();
     const links = new Set();
-    const items = (relevant ? matches : recent).sort((a, b) => b.date - a.date).filter(item => {
+    const bySource = new Map();
+    const items = (relevant ? matches : recent).sort((a, b) => b.date - a.date || Number(b.onSite) - Number(a.onSite)).filter(item => {
       const title = item.title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-      if (titles.has(title) || (item.url && links.has(item.url))) return false;
+      const count = bySource.get(item.source) ?? 0;
+      if (count >= 12 || titles.has(title) || (item.url && links.has(item.url))) return false;
       titles.add(title);
       if (item.url) links.add(item.url);
+      bySource.set(item.source, count + 1);
       return true;
-    }).slice(0, 12).map(({ id, title, titleZh, date, url, source, onSite }) => ({ id, title, titleZh, date, url, source, onSite }));
-    return { items, scope: relevant ? 'session' : 'series', coverage: coverage?.url };
+    }).slice(0, 45).map(({ id, title, titleZh, date, url, source, onSite }) => ({ id, title, titleZh, date, url, source, onSite }));
+    return { items, scope: relevant ? 'session' : items.length ? 'series' : 'unavailable', coverage: coverage?.url };
   } catch {
     return { items: [], scope: 'unavailable' };
   }
@@ -183,6 +186,8 @@ export async function recentFiaDocuments(year, eventLimit = 2) {
   return [...new Map(documents.map(doc => [doc.url, doc])).values()];
 }
 
+const archivedFiaDocuments = cache(year => recentFiaDocuments(year, 3), 180_000, 4);
+
 export async function fiaBulletins(session, sessions) {
   const year = new Date(session?.startsAt ?? Date.now()).getUTCFullYear();
   const source = fiaList(year);
@@ -191,10 +196,10 @@ export async function fiaBulletins(session, sessions) {
     const round = sessions.filter(item => item.meeting === session.meeting);
     const first = Math.min(session.startsAt, ...round.map(item => item.startsAt));
     const last = Math.max(session.endsAt, ...round.map(item => item.endsAt));
-    const items = (await fiaDocuments(year)).filter(item => item.date >= first - 3 * 86400_000
-      && item.date <= last + 30 * 3600_000
-      && /classification|infringement|decision|summons|protest|timetable|race director|deleted lap|penalty/i.test(item.title))
-      .sort((a, b) => b.date - a.date).slice(0, 3);
+    const inWeekend = item => item.date >= first - 3 * 86400_000 && item.date <= last + 30 * 3600_000;
+    const current = (await fiaDocuments(year)).filter(inWeekend);
+    const items = current.length ? current : (await archivedFiaDocuments(year)).filter(inWeekend);
+    items.sort((a, b) => b.date - a.date);
     return { source, items };
   } catch {
     return { source, items: [], unavailable: true };
