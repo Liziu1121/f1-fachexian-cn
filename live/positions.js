@@ -47,6 +47,7 @@
   }
 
   function carDistance(car, at) {
+    if (car.stopped) return car.from;
     const elapsed = Math.max(0, at - car.at);
     const transition = Math.min(1, elapsed / 650);
     const destination = Math.min(car.limit, car.confirmed + car.speed * Math.min(elapsed, 4300));
@@ -61,11 +62,14 @@
       const { driver } = row;
       if (row.inPit || row.retired || segment < 0) continue;
 
-      const segmentEnd = index => course.mini.length === sectors.length
-        ? course.distance[course.mini[index]] : (index + 1) / sectors.length * course.length;
+      // If one of the provided mini-sector indexes is invalid, use one consistent scale.
+      const mapped = Array.isArray(course.mini) && course.mini.length === sectors.length &&
+        course.mini.every(index => Number.isInteger(index) && index >= 0 && index < course.distance.length);
+      const segmentEnd = index => mapped ? course.distance[course.mini[index]] : (index + 1) / sectors.length * course.length;
       const raw = segmentEnd(segment);
       const next = segment + 1 < sectors.length ? segmentEnd(segment + 1) : segmentEnd(0) + course.length;
-      const past = previous.get(driver.number);
+      const seen = previous.get(driver.number);
+      const past = seen && at - seen.seenAt < 8000 ? seen : undefined;
       const nominal = course.length / (limit(row.best || 105, 60, 240) * 1000);
       const previousPoint = past ? carDistance(past, at) : raw;
 
@@ -73,14 +77,18 @@
       let speed = nominal;
       let confirmedAt = at;
       let from = raw;
-      if (past && at - past.at < 8000) {
+      if (past && raw === past.raw && stopped === past.stopped) {
+        cars.set(driver.number, { ...past, driver, seenAt: at });
+        continue;
+      }
+      if (past) {
         const delta = wrap(raw - past.raw + course.length / 2, course.length) - course.length / 2;
         if (Math.abs(delta) <= course.length * .17) {
           confirmed = past.confirmed + delta;
           from = previousPoint;
           if (delta > 0) {
             const measured = delta / Math.max(450, at - past.confirmedAt);
-            speed = limit((past.speed || nominal) * .55 + measured * .45, nominal * .35, nominal * 1.5);
+            speed = limit((past.speed || nominal) * .55 + measured * .45, nominal * .12, nominal * 1.5);
           } else {
             speed = past.speed || nominal;
             confirmedAt = past.confirmedAt;
@@ -90,19 +98,17 @@
       // Keep the estimate inside the next mini-sector and let confirmed corrections settle without a jump.
       const ceiling = Math.max(from, confirmed + Math.max(0, next - raw) * .84);
       if (stopped) {
-        cars.set(driver.number, { driver, raw, from: previousPoint, confirmed: previousPoint,
-          limit: previousPoint, speed: 0, at, confirmedAt });
-      } else if (past && raw === past.raw && past.speed > 0) {
-        cars.set(driver.number, { ...past, driver });
+        cars.set(driver.number, { driver, raw, from: previousPoint, confirmed,
+          limit: previousPoint, speed, at, seenAt: at, confirmedAt, stopped });
       } else {
         cars.set(driver.number, { driver, raw, from, confirmed,
-          limit: ceiling, speed, at, confirmedAt });
+          limit: ceiling, speed, at, seenAt: at, confirmedAt, stopped });
       }
     }
     return cars;
   }
 
-  function painter(canvas) {
+  function painter(canvas, chooseDriver) {
     const context = canvas.getContext('2d');
     const background = document.createElement('canvas');
     const base = background.getContext('2d');
@@ -115,6 +121,10 @@
     const pointers = new Map();
     let cars = new Map();
     let raf;
+    let resizeFrame;
+    let selected;
+    let tap;
+    let markers = [];
 
     function resize() {
       const width = canvas.clientWidth;
@@ -128,7 +138,11 @@
 
       const [left, right, top, bottom] = course.bounds;
       const margin = width < 480 ? 44 : 76;
-      const scale = zoom * Math.min((width - margin) / (right - left || 1), (height - margin) / (bottom - top || 1));
+      const scale = zoom * Math.min(Math.max(1, width - margin) / (right - left || 1), Math.max(1, height - margin) / (bottom - top || 1));
+      const maxPanX = Math.max(0, width * .25 + (right - left) * scale / 2 - width * .5);
+      const maxPanY = Math.max(0, height * .25 + (bottom - top) * scale / 2 - height * .5);
+      panX = limit(panX, -maxPanX, maxPanX);
+      panY = limit(panY, -maxPanY, maxPanY);
       const cx = width / 2 + panX;
       const cy = height / 2 + panY;
       project = ([x, y]) => [(x - (left + right) / 2) * scale + cx, (y - (top + bottom) / 2) * scale + cy];
@@ -148,7 +162,8 @@
       }
       if (sectorEnds) {
         let from = 0;
-        for (const [index, color] of ['#55d5b5', '#75a9ff', '#e9b46c'].entries()) {
+        const colors = ['#ff626c', '#68a9ff', '#ffd363'];
+        for (const [index, color] of colors.entries()) {
           const to = sectorEnds[index];
           base.beginPath();
           base.moveTo(...project(trackPoint(course, from)));
@@ -162,6 +177,17 @@
           base.stroke();
           from = to;
         }
+        base.font = '750 11px ui-monospace, monospace';
+        base.textBaseline = 'middle';
+        base.textAlign = 'center';
+        sectorEnds.slice(0, 2).forEach((distance, index) => {
+          const [x, y] = project(trackPoint(course, distance));
+          base.strokeStyle = '#101724';
+          base.lineWidth = 4;
+          base.strokeText(`S${index + 1}`, x, y);
+          base.fillStyle = colors[index];
+          base.fillText(`S${index + 1}`, x, y);
+        });
       }
       const [sx, sy] = project(course.points[0]);
       const [nx, ny] = project(trackPoint(course, course.length * .009));
@@ -198,7 +224,16 @@
       draw(performance.now());
     }
 
+    function queueResize() {
+      if (resizeFrame !== undefined) return;
+      resizeFrame = requestAnimationFrame(() => {
+        resizeFrame = undefined;
+        resize();
+      });
+    }
+
     function draw(at) {
+      markers = [];
       if (!project || !context) return;
       context.clearRect(0, 0, canvas.width, canvas.height);
       context.drawImage(background, 0, 0);
@@ -206,10 +241,21 @@
       context.scale(pixelRatio, pixelRatio);
       context.textBaseline = 'middle';
       context.textAlign = 'center';
-      for (const car of cars.values()) {
+      const ordered = [...cars.values()].filter(car => car.driver.number !== selected);
+      if (cars.has(selected)) ordered.push(cars.get(selected));
+      for (const car of ordered) {
         const [x, y] = project(trackPoint(course, carDistance(car, at)));
         const { driver } = car;
         const color = /^#[0-9a-f]{6}$/i.test(driver.color) ? driver.color : '#a2b2c4';
+        const focused = driver.number === selected;
+        markers.push({ x, y, number: driver.number });
+        if (focused) {
+          context.beginPath();
+          context.arc(x, y, 14, 0, 2 * Math.PI);
+          context.strokeStyle = '#ecf8ff';
+          context.lineWidth = 2;
+          context.stroke();
+        }
         context.beginPath();
         context.arc(x, y, 10, 0, 2 * Math.PI);
         context.fillStyle = '#101720';
@@ -220,6 +266,14 @@
         context.font = '800 11px ui-monospace, monospace';
         context.fillStyle = '#f4f7fa';
         context.fillText(driver.number, x, y + .5);
+        if (focused && driver.code) {
+          const labelX = limit(x, 20, canvas.clientWidth - 20);
+          const labelY = y < 32 ? y + 22 : y - 22;
+          context.strokeStyle = '#101720';
+          context.lineWidth = 4;
+          context.strokeText(driver.code, labelX, labelY);
+          context.fillText(driver.code, labelX, labelY);
+        }
       }
       context.restore();
     }
@@ -227,7 +281,7 @@
     function frame(at) {
       raf = undefined;
       draw(at);
-      if (!document.hidden && !reduced.matches && [...cars.values()].some(car => car.speed && at - car.at < 4300)) {
+      if (!document.hidden && !reduced.matches && [...cars.values()].some(car => !car.stopped && at - car.at < 4300)) {
         raf = requestAnimationFrame(frame);
       }
     }
@@ -245,7 +299,7 @@
         zoom = 1;
         panX = panY = 0;
       } else zoomAt(action === 'in' ? 1.25 : .8);
-      resize();
+      queueResize();
     }
 
     const point = event => {
@@ -255,13 +309,16 @@
     canvas.addEventListener('pointerdown', event => {
       if (event.button !== 0 || pointers.size >= 2) return;
       canvas.setPointerCapture(event.pointerId);
-      pointers.set(event.pointerId, point(event));
+      const at = point(event);
+      tap = pointers.size ? undefined : { id: event.pointerId, at };
+      pointers.set(event.pointerId, at);
     });
     canvas.addEventListener('pointermove', event => {
       const previous = pointers.get(event.pointerId);
       if (!previous) return;
       const [x, y] = point(event);
       const [px, py] = previous;
+      if (tap && Math.hypot(x - tap.at[0], y - tap.at[1]) > 6) tap = undefined;
       const other = [...pointers.values()].find(value => value !== previous);
       if (other) {
         const [ox, oy] = other;
@@ -272,16 +329,28 @@
       panX += (x - px) / divisor;
       panY += (y - py) / divisor;
       pointers.set(event.pointerId, [x, y]);
-      resize();
+      queueResize();
     });
-    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      canvas.addEventListener(event, event => pointers.delete(event.pointerId));
+    canvas.addEventListener('pointerup', event => {
+      if (tap?.id === event.pointerId) {
+        const [x, y] = point(event);
+        const marker = markers.findLast(mark => Math.hypot(x - mark.x, y - mark.y) <= 14);
+        if (marker) chooseDriver?.(marker.number);
+      }
+      pointers.delete(event.pointerId);
+      tap = undefined;
+    });
+    for (const type of ['pointercancel', 'lostpointercapture']) {
+      canvas.addEventListener(type, event => {
+        pointers.delete(event.pointerId);
+        if (tap?.id === event.pointerId) tap = undefined;
+      });
     }
     canvas.addEventListener('wheel', event => {
       if (!course || !event.deltaY) return;
       event.preventDefault();
       zoomAt(event.deltaY < 0 ? 1.13 : 1 / 1.13, ...point(event));
-      resize();
+      queueResize();
     }, { passive: false });
     canvas.addEventListener('keydown', event => {
       const action = { '+': 'in', '=': 'in', '-': 'out', '0': 'reset' }[event.key];
@@ -290,7 +359,7 @@
       zoomBy(action);
     });
 
-    new ResizeObserver(resize).observe(canvas);
+    new ResizeObserver(queueResize).observe(canvas);
     reduced.addEventListener('change', () => draw(performance.now()));
     return {
       layout(next, sectorLengths) {
@@ -307,10 +376,15 @@
         zoomBy('reset');
       },
       zoom: zoomBy,
+      focus(number) {
+        if (selected === number) return;
+        selected = number;
+        if (raf === undefined) raf = requestAnimationFrame(frame);
+      },
       drawPositions(packet) {
         if (!course) return;
-        const paused = packet && (packet.status !== 'Started' || packet.flag === '5');
-        cars = packet ? updateCars(packet.rows, course, cars, performance.now(), paused) : new Map();
+        const stopped = packet && (packet.status !== 'Started' || String(packet.flag) === '5');
+        cars = packet ? updateCars(packet.rows, course, cars, performance.now(), stopped) : new Map();
         if (raf === undefined) raf = requestAnimationFrame(frame);
       },
     };
@@ -327,6 +401,7 @@
     let published;
     let layout;
     let layoutKey;
+    let paused = false;
     const geometries = new Map();
 
     async function json(path, signal) {
@@ -353,23 +428,25 @@
 
     async function poll() {
       const session = active;
-      if (!session || pending || document.hidden) return;
+      if (!session || pending || paused || document.hidden) return;
       const controller = new AbortController();
       pending = controller;
       try {
         const packet = await json('live-race', controller.signal);
         if (!matches(packet, session)) throw new Error('Session mismatch or invalid data');
         if (controller.signal.aborted) return;
-        failures = 0;
         const updated = !lastPacket || packet.at > lastPacket.at;
         if (updated) lastPacket = packet;
         if (!isFresh(lastPacket) && lastPacket.status === 'Started') {
-          failed = true;
+          failures++;
+          if (failures >= 3) failed = true;
           recovered = 0;
-        } else if (failed && updated && isFresh(lastPacket) && ++recovered >= 2) {
-          failed = false;
+        } else {
+          failures = 0;
+          if (failed && updated && isFresh(lastPacket) && ++recovered >= 2) failed = false;
         }
         publish();
+        if (controller.signal.aborted) return;
         const { year, circuit } = lastPacket;
         const key = `${year}-${circuit}`;
         if (layoutKey !== key) {
@@ -388,13 +465,13 @@
       } catch {
         if (controller.signal.aborted) return;
         failures++;
-        failed = true;
+        if (failures >= 3 && !isFresh(lastPacket)) failed = true;
         recovered = 0;
         publish();
       } finally {
         if (pending === controller) {
           pending = null;
-          timer = setTimeout(poll, Math.min(4500, 1000 + failures * 600));
+          if (!paused) timer = setTimeout(poll, Math.min(4500, 1000 + failures * 600));
         }
       }
     }
@@ -415,6 +492,16 @@
       if (pending) return;
       clearTimeout(timer);
       poll();
+    };
+    select.pause = () => {
+      paused = true;
+      clearTimeout(timer);
+      pending?.abort();
+      pending = null;
+    };
+    select.resume = () => {
+      paused = false;
+      select.refresh();
     };
     return select;
   }

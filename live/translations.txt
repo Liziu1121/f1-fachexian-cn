@@ -6,6 +6,22 @@ F1 官方计时|Official F1 Live Timing
 赛况动态|Track updates
 赛会消息|Race control
 车队电台|Team radio
+刷新|Refresh
+车手时间差|Driver gaps
+最快圈|Fastest lap
+轮胎|Tyres
+安全车|Safety car
+切换备用计时|Switch to backup timing
+返回本站计时|Return to site timing
+当前或最近圈测速点|Current or latest lap speed trap
+当前排名|Position
+个人最佳分段|Personal best sectors
+理论最快圈|Theoretical best lap
+赛道边界删圈|Track limits
+赛事干事|FIA stewards
+有新消息|New messages
+赛道分段|Track sectors
+赛道地图。点击车标选车手，拖拽移动，滚轮或加减键缩放，按 0 重置。|Circuit map. Select a driver marker, drag to pan, use the wheel or plus and minus to zoom, and press 0 to reset.
 播放车队电台|Play team radio
 打开原始录音|Open original recording
 这段录音暂时无法播放。|This recording cannot be played right now.
@@ -85,7 +101,7 @@ OpenF1 数据说明|OpenF1 data documentation
 个人最快|Personal best
 慢于最佳|Slower than best
 维修区|Pit lane
-距前车|Interval
+距前车|Gap to car ahead
 进站|Pits
 车手详情|Driver detail
 领先车手|Race leader

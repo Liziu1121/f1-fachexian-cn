@@ -25,17 +25,20 @@
     const english = window.F1_LOCALE.english();
     const title = english ? "Timing sectors" : "计时段";
     const classes = ["sector-one", "sector-two", "sector-three"];
-    const endpoints = details.lines.map(([metres, turn, direction]) => english
-      ? `${metres} m ${direction} Turn ${turn}`
-      : `${turn} 号弯${direction === "before" ? "前" : "后"} ${metres} 米`);
+    const endpoints = details.lines.map(([metres, turn, direction]) => {
+      if (direction === "entry") return english ? `Entry to Turn ${turn}` : `${turn} 号弯入口`;
+      return english ? `${metres} m ${direction} Turn ${turn}` : `${turn} 号弯${direction === "before" ? "前" : "后"} ${metres} 米`;
+    });
     endpoints.push(english ? "Lap timing line" : "圈计时线");
     const entries = details.lengths.map((length, index) =>
-      `<li class="${classes[index]}"><b>S${index + 1}</b><strong>${length.toFixed(3)} km</strong><span>${english ? "Ends at" : "终点"} · ${endpoints[index]}</span></li>`
+      `<li class="${classes[index]}"><b>S${index + 1}</b><strong>${details.estimated ? "≈ " + length.toFixed(2) : length.toFixed(3)} km</strong><span>${english ? "Ends at" : "终点"} · ${endpoints[index]}</span></li>`
     ).join("");
     const strip = details.lengths.map((length, index) =>
       `<span class="${classes[index]}" style="flex-grow:${length}"></span>`
     ).join("");
-    const sourceTitle = english ? "FIA circuit map (PDF)" : "FIA 官方赛道图（PDF）";
+    const sourceTitle = details.sourceYear
+      ? english ? `FIA circuit map (${details.sourceYear}, PDF)` : `FIA 官方赛道图（${details.sourceYear}，PDF）`
+      : english ? "FIA circuit map (PDF)" : "FIA 官方赛道图（PDF）";
     return `<section class="track-sectors" aria-label="${title}">
       <header><h3>${title}</h3><a class="text-link" href="${details.source}#page=2" target="_blank" rel="noopener noreferrer">${sourceTitle}</a></header>
       ${diagram && key === "china" ? shanghaiSectorMap(english) : ""}

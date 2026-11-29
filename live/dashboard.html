@@ -51,6 +51,7 @@
             <div class="live-panel-head">
               <h2 id="liveTimingTitle">计时榜</h2>
               <p class="sub" id="liveTimingCaption"></p>
+              <button class="live-timing-choice" id="liveChooseTiming" type="button" hidden>切换备用计时</button>
             </div>
             <div class="live-qualifying-guide" id="liveQualifyingGuide" hidden></div>
             <div class="live-scroll live-native-timing" id="liveTiming" tabindex="0" role="region" aria-labelledby="liveTimingTitle"></div>
@@ -77,10 +78,13 @@
               </div>
               <div class="live-map-stage">
                 <div class="live-circuit-frame" id="liveCircuitFrame" hidden>
-                  <canvas id="liveCircuit" role="img" tabindex="0" aria-label="赛道地图。拖拽移动，滚轮或加减键缩放，按 0 重置。"></canvas>
+                  <canvas id="liveCircuit" role="img" tabindex="0" aria-label="赛道地图。点击车标选车手，拖拽移动，滚轮或加减键缩放，按 0 重置。"></canvas>
                 </div>
                 <img id="liveTrackLayout" class="live-track-layout" alt="官方赛道布局" hidden>
                 <p class="live-empty sub" id="liveMapStatus" role="status">等待赛道地图</p>
+              </div>
+              <div class="live-map-sector-key" id="liveMapSectorKey" hidden aria-label="赛道分段">
+                <span class="sector-one">S1</span><span class="sector-two">S2</span><span class="sector-three">S3</span>
               </div>
               <div class="live-gap-strip" id="liveGapStrip" hidden>
                 <div class="live-gap-axis" id="liveGapAxis" aria-hidden="true"></div>
@@ -100,6 +104,7 @@
                 <span>这条电台的音源暂不可用。</span>
                 <a class="text-link" id="liveRecordingLink" target="_blank" rel="noopener">打开原始录音</a>
               </p>
+              <button class="live-new-messages" id="liveNewMessages" type="button" hidden>有新消息</button>
               <div id="liveTimeline" class="live-scroll" tabindex="0" role="region" aria-labelledby="liveControlTitle"></div>
             </section>
             <div class="live-info-column">
@@ -140,7 +145,7 @@
         <li><a class="text-link" href="https://www.formuradar.com/en/live" target="_blank" rel="noopener noreferrer">Formuradar 实况与电台</a></li>
         <li><a class="text-link" href="https://www.formula1.com/en/timing/f1-live" target="_blank" rel="noopener noreferrer">F1 官方计时</a></li>
         <li><a class="text-link" href="https://f1tv.formula1.com/" target="_blank" rel="noopener noreferrer">F1 TV</a></li>
-        <li><button class="live-news-button text-link" type="button" id="liveOfficialCoverage" data-news-entry="">F1 官方新闻</button></li>
+        <li><a class="text-link" id="liveOfficialCoverage" href="https://www.formula1.com/en/latest" target="_blank" rel="noopener noreferrer">F1 官方新闻</a></li>
         <li><a class="text-link" href="https://www.autosport.com/f1/live/" target="_blank" rel="noopener noreferrer">Autosport 文字直播</a></li>
         <li><a class="text-link" href="https://www.motorsport.com/f1/live/" target="_blank" rel="noopener noreferrer">Motorsport.com 文字直播</a></li>
         <li><a class="text-link" id="liveFiaSource" href="https://www.fia.com/documents/formula-1" target="_blank" rel="noopener noreferrer">FIA 公告</a></li>
