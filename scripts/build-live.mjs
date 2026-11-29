@@ -9,6 +9,7 @@ import { installPdfReader } from './pdf-runtime.mjs';
 import { regulations } from './edition.mjs';
 import { installContent, translateLiveHeadlines } from './build-content.mjs';
 import { mergeArchiveAudio, radioCatalog, sameRadioSession } from './radio-archive.mjs';
+import { installQ2Test } from './build-q2-test.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const site = join(root, 'public');
@@ -203,4 +204,4 @@ const [newsFeed] = await Promise.all([
   installPdfReader(site, cacheDir),
 ]);
 await versionAssets();
-await buildSnapshots(newsFeed);
+await Promise.all([buildSnapshots(newsFeed), installQ2Test(root, site)]);

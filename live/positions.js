@@ -25,7 +25,7 @@
     const x = points.map(point => point[0]);
     const y = points.map(point => point[1]);
     return {
-      points, distance, length, mini: layout.mini ?? [],
+      points, distance, length, rotate, mini: layout.mini ?? [],
       bounds: [Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)],
       corners: (layout.corners ?? []).map(corner => ({ point: rotate(corner.x, corner.y), label: corner.label })),
     };
@@ -120,6 +120,7 @@
     let sectorEnds;
     const pointers = new Map();
     let cars = new Map();
+    let recorded;
     let raf;
     let resizeFrame;
     let selected;
@@ -241,11 +242,14 @@
       context.scale(pixelRatio, pixelRatio);
       context.textBaseline = 'middle';
       context.textAlign = 'center';
+      const time = recorded && Math.min(recorded.end, recorded.cursor + (reduced.matches ? 0 : Math.max(0, at - recorded.at)) * recorded.speed);
       const ordered = [...cars.values()].filter(car => car.driver.number !== selected);
       if (cars.has(selected)) ordered.push(cars.get(selected));
       for (const car of ordered) {
-        const [x, y] = project(trackPoint(course, carDistance(car, at)));
         const { driver } = car;
+        const sample = recorded && recorded.pointAt(driver.number, time);
+        if (recorded && !sample) continue;
+        const [x, y] = project(sample ? course.rotate(...sample) : trackPoint(course, carDistance(car, at)));
         const color = /^#[0-9a-f]{6}$/i.test(driver.color) ? driver.color : '#a2b2c4';
         const focused = driver.number === selected;
         markers.push({ x, y, number: driver.number });
@@ -281,7 +285,9 @@
     function frame(at) {
       raf = undefined;
       draw(at);
-      if (!document.hidden && !reduced.matches && [...cars.values()].some(car => !car.stopped && at - car.at < 4300)) {
+      const moving = recorded ? recorded.cursor + (at - recorded.at) * recorded.speed < recorded.end
+        : [...cars.values()].some(car => !car.stopped && at - car.at < 4300);
+      if (!document.hidden && !reduced.matches && moving) {
         raf = requestAnimationFrame(frame);
       }
     }
@@ -372,6 +378,7 @@
           sectorEnds = [sectorLengths[0] / total * course.length, (total - sectorLengths[2]) / total * course.length, course.length];
         }
         cars.clear();
+        recorded = undefined;
         project = undefined;
         zoomBy('reset');
       },
@@ -383,8 +390,15 @@
       },
       drawPositions(packet) {
         if (!course) return;
+        recorded = undefined;
         const stopped = packet && (packet.status !== 'Started' || String(packet.flag) === '5');
         cars = packet ? updateCars(packet.rows, course, cars, performance.now(), stopped) : new Map();
+        if (raf === undefined) raf = requestAnimationFrame(frame);
+      },
+      drawRecordedPositions(rows, pointAt, cursor, speed, end) {
+        if (!course) return;
+        recorded = { pointAt, cursor, speed, end: Math.min(end, cursor + speed * 1000), at: performance.now() };
+        cars = new Map(rows.map(({ driver }) => [driver.number, { driver }]));
         if (raf === undefined) raf = requestAnimationFrame(frame);
       },
     };

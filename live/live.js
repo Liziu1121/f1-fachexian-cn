@@ -420,8 +420,8 @@
     seek.setAttribute('aria-valuetext', stamp);
   }
 
-  function bestRow(rows) {
-    return rows.filter(row => Number.isFinite(row.best) && row.best > 0)
+  function bestRow(rows, cutoff = Infinity) {
+    return rows.filter(row => (cutoff === Infinity || row.position <= cutoff) && Number.isFinite(row.best) && row.best > 0)
       .reduce((fastest, row) => !fastest || row.best < fastest.best ? row : fastest, null);
   }
 
@@ -444,7 +444,7 @@
     const rows = details?.rows ?? [];
     const weather = details?.weather;
     const leader = rows.find(row => row.position === 1 && !row.finish);
-    const fastest = bestRow(rows);
+    const fastest = bestRow(rows, details?.replayTest ? qualifyingFirstCut(rows) : undefined);
     const items = [];
     if (isQualifying(session)) items.push(metric('计时段', qualifyingClock(session, details, now, timingLive), '', 'live-progress-metric'));
     if (isRaceSession(session)) {
@@ -611,7 +611,8 @@
     const finalSnapshot = !fromPacket && details.cursor == null;
     const part = finalSnapshot ? 2 : qualifying?.part;
     if (!firstCut || part == null) return;
-    const confirmed = finalSnapshot || (fromPacket && qualifying?.state === 'ended' && ['Finalised', 'Ends'].includes(details.status));
+    const confirmed = finalSnapshot || (details.replayTest && details.cursor >= details.replay.end) ||
+      (fromPacket && qualifying?.state === 'ended' && ['Finalised', 'Ends'].includes(details.status));
     const stage = qualifyingStage(session, part);
     const cutoff = part === 0 ? firstCut : part === 1 ? 10 : null;
     const danger = !confirmed && cutoff != null;
@@ -664,7 +665,7 @@
       return setMarkup('liveTiming', empty(message));
     }
     const race = isRaceSession(details.session);
-    const fastest = bestRow(details.rows);
+    const fastest = bestRow(details.rows, details.replayTest ? qualifyingFirstCut(details.rows) : undefined);
     const personal = new Map(details.rows.map(row => [row.driver.number, [0, 1, 2].map(index =>
       (fromPacket ? sectorBests.get(row.driver.number) : row.bestSectors)?.[index])]));
     const fastestSectors = [Infinity, Infinity, Infinity];
@@ -894,9 +895,10 @@
         const driver = html(driverName(item.driver));
         const team = html(teamName(item.driver.team) || language('未知车队', 'Unknown team'));
         const title = language('车队电台', 'Team radio');
-        return `${row}${time}<button type="button" class="live-radio-bar" data-recording="${html(item.url)}" aria-label="${title} · ${driver} · ${team}" aria-pressed="false">` +
+        const unavailable = item.available === false;
+        return `${row}${time}<button type="button" class="live-radio-bar" data-recording="${html(item.url)}" aria-label="${title} · ${driver} · ${team}" aria-pressed="false"${unavailable ? ' disabled' : ''}>` +
           '<span class="live-radio-icon" aria-hidden="true"></span>' +
-          `<span><strong>${driver}</strong><small>${team}</small></span><span class="live-radio-wave" aria-hidden="true"></span></button></li>`;
+          `<span><strong>${driver}</strong><small>${team}</small>${unavailable ? '<small>暂无公开音源</small>' : ''}</span><span class="live-radio-wave" aria-hidden="true"></span></button></li>`;
       }
       const [category, heading] = controlCategory(item);
       const key = controlKey(item);
@@ -979,7 +981,7 @@
     if (session && !document.hidden && !timingHasFinished(session)) followFeed.resume();
   }
 
-  function drawMap(session, layout, isLive, timingLive) {
+  function drawMap(session, layout, isLive, timingLive, testFrame) {
     const hasOutline = Boolean(layout?.x?.length);
     const map = byId('liveTrackLayout');
     const course = sessionCircuit(session)?.[0];
@@ -998,12 +1000,15 @@
       map.removeAttribute('src');
     }
     const packet = hasOutline ? livePacket : undefined;
-    if (paintedLayout !== layout || paintedPacket !== packet) {
+    if (testFrame || paintedLayout !== layout || paintedPacket !== packet) {
       paintedLayout = layout;
       paintedPacket = packet;
       const sectorLengths = window.F1_CONTENT_EXTRAS.sectors?.[course]?.lengths;
       circuitMap.layout(layout, sectorLengths);
-      circuitMap.drawPositions(packet);
+      if (testFrame) {
+        const speed = replayPlaying ? Number(byId('liveReplaySpeed').value) : 0;
+        circuitMap.drawRecordedPositions(testFrame.rows, snapshot.test.pointAt, testFrame.cursor, speed, testFrame.replay.end);
+      } else circuitMap.drawPositions(packet);
     }
     byId('liveMapSectorKey').hidden = !(hasOutline && window.F1_CONTENT_EXTRAS.sectors?.[course]?.lengths?.length === 3);
     const status = byId('liveMapStatus');
@@ -1016,6 +1021,7 @@
 
   const flags = {
     1: '赛道绿旗', 2: '赛道黄旗', 4: '安全车', 5: '赛道红旗', 6: '虚拟安全车', 7: '虚拟安全车即将结束',
+    chequered: '方格旗',
   };
 
   function drawTrackState(packet) {
@@ -1083,7 +1089,7 @@
   }
 
   function draw() {
-    const { index, session, phase, mode, news, bulletins, layout, generatedAt, scheduleUnavailable, archiveUnavailable } = snapshot ?? {};
+    const { index, session, phase, mode, news, bulletins, layout, generatedAt, scheduleUnavailable, archiveUnavailable, test } = snapshot ?? {};
     const isLive = phase === 'live';
     const isHistory = phase === 'history';
     const hasArchiveTiming = Boolean(snapshot?.details?.rows?.length);
@@ -1101,7 +1107,8 @@
     const timeline = isHistory ? playbackTimeline(snapshot?.details) : undefined;
     if (timeline) replayOffset = Math.min(replayOffset, timeline.end - timeline.start);
     else replayPlaying = false;
-    const details = isHistory ? replayFrame(snapshot?.details)
+    const replay = isHistory ? replayFrame(snapshot?.details) : undefined;
+    const details = test ? test.enhance(replay) : isHistory ? replay
       : livePacket && !usingArchive ? { ...livePacket, session, qualifying: qualifyingProgress, controlAvailable: true, radioAvailable: true }
         : snapshot?.details;
     const radio = sameSession(index?.liveRadio?.session, session) ? index.liveRadio.clips : undefined;
@@ -1124,25 +1131,28 @@
       return;
     }
 
-    setText('liveHeading', isHistory ? '历史赛况' : '比赛实况');
+    setText('liveHeading', test ? '实况回放测试' : isHistory ? '历史赛况' : '比赛实况');
     const back = byId('liveBackHistory');
-    back.hidden = !isHistory;
-    if (isHistory) setText(back.id, sessionWindow(index.schedule, Date.now()) ? '返回实况' : '返回历史结果');
+    refreshButton.hidden = Boolean(test);
+    back.hidden = Boolean(test) || !isHistory;
+    if (isHistory && !test) setText(back.id, sessionWindow(index.schedule, Date.now()) ? '返回实况' : '返回历史结果');
     drawReplayControls(timeline);
     liveGrid.dataset.feed = details?.rows.length ? 'ready' : 'waiting';
-    drawMap(session, liveLayout ?? layout, isLive && !timingFinished, timingLive);
-    drawTrackState(timingLive ? livePacket : null);
+    drawMap(session, liveLayout ?? layout, isLive && !timingFinished, timingLive, test ? details : undefined);
+    drawTrackState(test ? details : timingLive ? livePacket : null);
     byId('liveQualifyingDetails').hidden = !isLive || !isQualifying(session);
     const timingState = timingFinished ? '计时已结束' : useBackup ? '已切换备用计时' : usingArchive ? '同场归档' : livePacket ? '计时暂未更新'
       : liveUnavailable ? '计时源暂不可用' : '等待本场计时数据';
     const historicalState = timeline ? '计时回放' : details ? session.radioOnly ? '电台档案' : '赛后快照'
       : archiveUnavailable ? '归档暂不可用' : '正在读取历史赛况';
-    setText('liveState', isHistory ? historicalState : timingLive ? '赛中实况' : timingState);
+    setText('liveState', test ? details.cursor >= timeline.end ? 'Q2 回放结束' : 'Q2 历史数据 · 回放测试'
+      : isHistory ? historicalState : timingLive ? '赛中实况' : timingState);
     const timingStyle = timingFinished ? 'post' : 'waiting';
     byId('liveState').dataset.state = timingLive ? 'live' : phase === 'live' ? timingStyle : phase;
     if (focusMoves) raceData.querySelector('h1').focus({ preventScroll: true });
     setText('liveRound', session ? sessionLabel(session) : '计时与赛况');
-    setText('liveSchedule', session ? `计划开赛 · ${dateTime(session.startsAt)} · 北京时区` : '');
+    setText('liveSchedule', test ? `${dateTime(timeline.start)}–${clock(timeline.end).slice(0, 5)} · 北京时区`
+      : session ? `计划开赛 · ${dateTime(session.startsAt)} · 北京时区` : '');
     const stamp = details?.cursor ?? (isHistory || usingArchive ? details?.updatedAt : livePacket?.at);
     const updated = stamp ? details?.cursor != null || !(isHistory || usingArchive) ? clock(stamp) : dateTime(stamp) : '';
     const meta = byId('liveMeta');
@@ -1167,7 +1177,8 @@
     drawTiming(details, timingLive, Boolean(livePacket && !usingArchive));
     drawBackup(useBackup);
     if (useBackup) setText('liveTimingCaption', language('F1 Live Data 备用计时', 'F1 Live Data fallback timing'));
-    drawSourceStatus(useBackup, isHistory ? Boolean(details) : usingArchive, timingLive, isHistory);
+    if (test) setText('liveSourceStatus', '当前来源：OpenF1 归档记录与 Turn One 赛道轮廓');
+    else drawSourceStatus(useBackup, isHistory ? Boolean(details) : usingArchive, timingLive, isHistory);
     drawGapStrip(details, timingLive || (isHistory && replayPlaying));
     highlightDriver();
     drawDriver(details);
@@ -1303,7 +1314,7 @@
   }
 
   function syncSessionWindow() {
-    if (!visible || document.hidden || !snapshot?.index) return;
+    if (!visible || document.hidden || !snapshot?.index || snapshot.test) return;
     const current = snapshot.phase === 'live' ? snapshot.session : undefined;
     const ended = current && !sameSession(current, finishedSession?.session) && timingHasFinished(current);
     if (ended) finishedSession = { session: current, at: livePacket ? Date.now() : current.endsAt };
@@ -1318,7 +1329,7 @@
   }
 
   async function refresh() {
-    if (!visible || request || document.hidden) return;
+    if (!visible || request || document.hidden || snapshot?.test) return;
     clearTimeout(timer);
     const pending = new AbortController();
     request = pending;
@@ -1384,7 +1395,7 @@
           replayOffset = Math.min(duration, replayOffset + Number(byId('liveReplaySpeed').value) * 1000);
           if (replayOffset === duration) replayPlaying = false;
           draw();
-        } else {
+        } else if (!snapshot.test) {
           setText('liveBackHistory', sessionWindow(snapshot.index.schedule, Date.now()) ? '返回实况' : '返回历史结果');
         }
       } else drawCountdown();
@@ -1400,6 +1411,14 @@
     startViewTimer();
     draw();
     refresh();
+  }
+
+  function showTest({ details, layout, test, news, bulletins }) {
+    if (visible || !playbackTimeline(details)) throw new Error('Q2 test recording unavailable');
+    visible = true;
+    page.hidden = false;
+    applyView({ phase: 'history', mode: 'history', session: details.session, details, layout, test, news, bulletins });
+    startViewTimer();
   }
 
   refreshButton.addEventListener('click', () => {
@@ -1441,6 +1460,9 @@
     if (recording) stopAudio();
     replayOffset = Math.min(timeline.end - timeline.start, Number(event.target.value) * 1000);
     draw();
+  });
+  byId('liveReplaySpeed').addEventListener('change', () => {
+    if (snapshot?.test) draw();
   });
   function updateFullscreen() {
     const active = document.fullscreenElement === screen || screen.hasAttribute('data-focus');
@@ -1582,5 +1604,5 @@
     }
   });
 
-  window.F1_LIVE = { show, hide };
+  window.F1_LIVE = { show, hide, showTest };
 })();

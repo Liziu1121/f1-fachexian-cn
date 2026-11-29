@@ -227,3 +227,12 @@ Turn One 赛道数据|Turn One circuit data
 本场归档暂不可用，可以点击刷新重试。|The session archive is unavailable. Refresh to retry.
 赛后快照 · 最快圈分段|Post-session snapshot · Fastest lap sectors
 这条电台的音源暂不可用。|Audio for this radio message is temporarily unavailable.
+实况回放测试|Live dashboard replay test
+Q2 历史数据 · 回放测试|Q2 archive · Replay test
+Q2 回放结束|Q2 replay complete
+正在加载卡塔尔 Q2 记录…|Loading the Qatar Q2 recording…
+卡塔尔 Q2 记录加载失败，请刷新重试。|Could not load the Qatar Q2 recording. Refresh to retry.
+当前来源：OpenF1 归档记录与 Turn One 赛道轮廓|Source: OpenF1 archive and Turn One circuit layout
+车位来自历史坐标采样，排名、分段和赛况按归档时间推进。|Car markers use archived location samples. Standings, sectors and race control advance on the archive timeline.
+返回正式实况|Back to live timing
+暂无公开音源|Public audio unavailable
