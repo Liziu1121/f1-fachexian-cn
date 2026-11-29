@@ -52,10 +52,9 @@
   const sectorBests = new Map();
   const controlTranslations = new Map();
   const messageLanguage = new Map();
-  const translationQueue = new Set();
   const pendingTranslations = new Set();
-  const requestedTranslations = new Set();
   const failedTranslations = new Set();
+  const radioTranslations = new Map();
   let translating = false;
   let translationPausedUntil = 0;
   const isQualifying = session => /qualifying|shootout/i.test(session?.name ?? '');
@@ -542,47 +541,118 @@
     }[message] ?? value;
   }
 
-  async function translateControlMessages(events, requested = false) {
-    if (!requested && (english() || translating || Date.now() < translationPausedUntil)) return;
-    const messages = new Set(events.map(event => event.message).filter(value => typeof value === 'string')
-      .map(value => value.trim().toUpperCase()).filter(Boolean));
-    if (requested) for (const message of messages) requestedTranslations.add(message);
-    const candidates = [...messages].filter(message => !pendingTranslations.has(message) &&
-      (requested || (!translationQueue.has(message) && !failedTranslations.has(message) && controlText(message) === message)) &&
-      new TextEncoder().encode(message).length <= 500)
-      .slice(0, requested ? 1 : 6);
+  function redrawTimeline() {
+    if (visible) drawTimeline(currentDetails, snapshot?.mode === 'live');
+  }
+
+  async function translateControl(message) {
+    const key = message.trim().toUpperCase();
+    if (!key || pendingTranslations.has(key) || controlText(message) !== message) return;
+    failedTranslations.delete(key);
+    pendingTranslations.add(key);
+    try {
+      controlTranslations.set(key, await window.F1_TRANSLATION.translate(message.trim()));
+    } catch {
+      failedTranslations.add(key);
+    } finally {
+      pendingTranslations.delete(key);
+    }
+    return !failedTranslations.has(key);
+  }
+
+  async function translateControlMessages(events) {
+    if (english() || translating || Date.now() < translationPausedUntil) return;
+    const candidates = [...new Map(events.slice(0, 12).flatMap(({ message }) => {
+      if (typeof message !== 'string') return [];
+      const key = message.trim().toUpperCase();
+      return key && !pendingTranslations.has(key) && !failedTranslations.has(key) && controlText(message) === message
+        ? [[key, message]] : [];
+    })).values()].slice(0, 4);
     if (!candidates.length) return;
-    if (!requested) translating = true;
-    for (const message of candidates) pendingTranslations.add(message);
-    if (requested && visible) drawTimeline(currentDetails, snapshot?.mode === 'live');
+    translating = true;
     try {
       for (const message of candidates) {
-        failedTranslations.delete(message);
-        try {
-          const url = new URL('https://api.mymemory.translated.net/get');
-          url.search = new URLSearchParams({ q: message, langpair: 'en|zh-CN' });
-          const response = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(3500) });
-          const result = await response.json();
-          if (!response.ok || Number(result.responseStatus) !== 200
-            || /^(true|1)$/i.test(String(result.quotaFinished))) throw new Error('Translation unavailable');
-          const translation = result.responseData?.translatedText;
-          if (typeof translation !== 'string' || !/\p{Script=Han}/u.test(translation)) throw new Error('No Chinese translation');
-          translationQueue.add(message);
-          controlTranslations.set(message, translation);
-        } catch {
-          if (requestedTranslations.has(message)) failedTranslations.add(message);
+        if (await translateControl(message) === false) {
           translationPausedUntil = Date.now() + 10 * 60_000;
-          if (!requested) break;
+          break;
         }
+        redrawTimeline();
       }
     } finally {
-      for (const message of candidates) {
-        pendingTranslations.delete(message);
-        requestedTranslations.delete(message);
-      }
-      if (!requested) translating = false;
-      if (visible) drawTimeline(currentDetails, snapshot?.mode === 'live');
+      translating = false;
+      redrawTimeline();
     }
+  }
+
+  const radioKey = clip => clip.originalUrl || clip.url;
+
+  function radioText(clip) {
+    const saved = radioTranslations.get(radioKey(clip));
+    return {
+      ...saved,
+      original: saved?.original || (typeof clip.transcript === 'string' ? clip.transcript.trim() : ''),
+      translated: saved?.translated || (typeof clip.transcriptZh === 'string' ? clip.transcriptZh.trim() : ''),
+    };
+  }
+
+  function recordingUrls(clip) {
+    const archived = snapshot?.details?.radio?.find(item => item.originalUrl === clip.url);
+    return [...new Set([archived?.url, clip.url, clip.originalUrl].map(link).filter(Boolean))];
+  }
+
+  async function translateRadio(clip) {
+    const key = radioKey(clip);
+    const state = radioText(clip);
+    if (state.working) return;
+    radioTranslations.set(key, state);
+    if (state.translated) {
+      state.display = state.display === 'translated' ? state.original ? 'original' : '' : 'translated';
+      return redrawTimeline();
+    }
+    state.error = undefined;
+    state.working = state.original ? 'translation' : 'transcription';
+    redrawTimeline();
+    try {
+      if (!state.original) {
+        state.original = await window.F1_TRANSLATION.transcribe(clip, recordingUrls(clip), loading => {
+          state.working = loading ? 'model' : 'transcription';
+          redrawTimeline();
+        });
+        state.working = 'translation';
+        redrawTimeline();
+      }
+      const text = state.original.replace(/\bbox(?:[,.! ]+box)+\b/gi, 'pit now')
+        .replace(/\bbox(?=\s+(?:this|next)\s+lap\b)/gi, 'pit');
+      state.translated = await window.F1_TRANSLATION.translate(text);
+      state.display = 'translated';
+    } catch (error) {
+      state.error = error.message;
+      state.display = state.original ? 'original' : '';
+    } finally {
+      state.working = undefined;
+      redrawTimeline();
+    }
+  }
+
+  function radioTranslationMarkup(clip) {
+    const state = radioText(clip);
+    const label = state.working === 'model' ? language('加载语音模型…', 'Loading speech model…')
+      : state.working === 'transcription' ? language('正在转写…', 'Transcribing…')
+      : state.working ? language('翻译中…', 'Translating…')
+        : state.display === 'translated' ? state.original ? language('显示原文', 'Show original') : language('收起译文', 'Hide translation')
+          : state.translated ? language('显示译文', 'Show translation') : language('翻译', 'Translate');
+    const button = `<button type="button" class="live-message-language" data-radio-translation="${html(radioKey(clip))}"${state.working ? ' aria-busy="true"' : ''}>${label}</button>`;
+    const text = state.display && state[state.display];
+    const languages = {
+      audio: ['暂时读不到公开音源，可稍后重试。', 'Public audio could not be read. Try again later.'],
+      speech: ['没有识别到清晰的语音。', 'No clear speech was recognized.'],
+      unsupported: ['当前浏览器无法转写录音。', 'This browser cannot transcribe recordings.'],
+      transcription: ['转写失败，可重试。', 'Transcription failed. You can retry.'],
+      translation: ['翻译失败，可重试。', 'Translation failed. You can retry.'],
+    };
+    const detail = state.error ? languages[state.error] ?? languages.translation : undefined;
+    const feedback = detail ? `<small class="live-translation-error" role="status">${language(...detail)}</small>` : '';
+    return { button, content: (text ? `<p class="live-radio-transcript" lang="${state.display === 'translated' ? 'zh-CN' : 'en'}">${html(text)}</p>` : '') + feedback };
   }
 
   function rememberSectorBests(rows) {
@@ -878,7 +948,7 @@
 
   function drawTimeline(details, isLive) {
     const events = (details?.events ?? []).map(item => ({ ...item, kind: 'control' }));
-    translateControlMessages(events);
+    if (timelineFilter !== 'radio') translateControlMessages(events);
     const clips = (details?.radio ?? []).filter(clip => link(clip.url)).map(item => ({ ...item, kind: 'radio' }));
     const shown = [...events, ...clips].filter(item => Number.isFinite(item.date) && (timelineFilter === 'all' || item.kind === timelineFilter))
       .sort((a, b) => b.date - a.date);
@@ -903,9 +973,10 @@
         const driver = html(driverName(item.driver));
         const team = html(teamName(item.driver.team) || language('未知车队', 'Unknown team'));
         const title = language('车队电台', 'Team radio');
-        return `${row}${time}<button type="button" class="live-radio-bar" data-recording="${html(item.url)}" aria-label="${title} · ${driver} · ${team}" aria-pressed="false">` +
+        const { button, content } = radioTranslationMarkup(item);
+        return `${row}<div class="live-feed-meta">${time}${button}</div><article><button type="button" class="live-radio-bar" data-recording="${html(item.url)}" aria-label="${title} · ${driver} · ${team}" aria-pressed="false">` +
           '<span class="live-radio-icon" aria-hidden="true"></span>' +
-          `<span><strong>${driver}</strong><small>${team}</small></span><span class="live-radio-wave" aria-hidden="true"></span></button></li>`;
+          `<span><strong>${driver}</strong><small>${team}</small></span><span class="live-radio-wave" aria-hidden="true"></span></button>${content}</article></li>`;
       }
       const [category, heading] = controlCategory(item);
       const key = controlKey(item);
@@ -939,6 +1010,8 @@
     updateNewMessages();
     if (focused?.controlLanguage && document.activeElement === document.body) {
       [...timeline.querySelectorAll('[data-control-language]')].find(button => button.dataset.controlLanguage === focused.controlLanguage)?.focus({ preventScroll: true });
+    } else if (focused?.radioTranslation && document.activeElement === document.body) {
+      [...timeline.querySelectorAll('[data-radio-translation]')].find(button => button.dataset.radioTranslation === focused.radioTranslation)?.focus({ preventScroll: true });
     }
     updateRadioBars(document.activeElement === document.body ? focused?.recording : null);
   }
@@ -1517,12 +1590,15 @@
       messageLanguage.set(key, !original);
       if (original) {
         const item = currentDetails?.events?.find(item => controlKey(item) === key);
-        if (item && controlText(item.message) === item.message) {
-          if (new TextEncoder().encode(item.message).length > 500) failedTranslations.add(item.message.trim().toUpperCase());
-          else translateControlMessages([item], true);
-        }
+        if (item) translateControl(item.message).then(redrawTimeline);
       }
       drawTimeline(currentDetails, snapshot?.mode === 'live');
+      return;
+    }
+    const radioTranslation = event.target.closest('[data-radio-translation]');
+    if (radioTranslation) {
+      const clip = currentDetails?.radio?.find(item => radioKey(item) === radioTranslation.dataset.radioTranslation);
+      if (clip) translateRadio(clip);
       return;
     }
     const driver = event.target.closest('[data-live-driver]');
@@ -1543,8 +1619,7 @@
       return;
     }
     recording = selectedRecording;
-    const archived = (snapshot?.details?.radio ?? []).find(clip => clip.originalUrl === recording.url);
-    recordingSources = [...new Set([archived?.url, recording.url, recording.originalUrl].map(link).filter(Boolean))];
+    recordingSources = recordingUrls(recording);
     failedRecordings.delete(recording.url);
     byId('liveAudioFailure').hidden = true;
     updateRadioBars();

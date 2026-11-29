@@ -247,6 +247,7 @@ body:has(.live-screen[data-focus]) { overflow: hidden; }
 #liveTimeline { overflow-anchor: none; }
 .live-new-messages { flex: none; align-self: center; margin: 4px; }
 .live-feed article p { margin: 0; }
+.live-feed article .live-radio-transcript { margin-top: 5px; color: #d5e4ee; }
 .live-radio-bar {
   --radio-progress: 0%;
   display: grid;
