@@ -68,6 +68,7 @@
   let snapshot;
   let recording;
   let recordingSources = [];
+  let recordingAttempt;
   const failedRecordings = new Set();
   let driverFocus;
   let liveSession, livePacket, liveLayout, liveUnavailable, liveFailed;
@@ -595,9 +596,14 @@
     };
   }
 
-  function recordingUrls(clip) {
-    const archived = snapshot?.details?.radio?.find(item => item.originalUrl === clip.url);
-    return [...new Set([archived?.url, clip.url, clip.originalUrl].map(link).filter(Boolean))];
+  function recordingUrls(clip, preferMirror = false) {
+    const original = radioKey(clip);
+    const archived = snapshot?.details?.radio?.find(item => radioKey(item) === original);
+    const sources = [archived?.url, clip.url, clip.originalUrl].map(link);
+    const mirror = window.F1_TRANSLATION.mirroredAudio(original, clip.driver?.code);
+    if (preferMirror) sources.unshift(mirror);
+    else sources.push(mirror);
+    return [...new Set(sources.filter(Boolean))];
   }
 
   async function translateRadio(clip) {
@@ -614,7 +620,7 @@
     redrawTimeline();
     try {
       if (!state.original) {
-        state.original = await window.F1_TRANSLATION.transcribe(clip, recordingUrls(clip), loading => {
+        state.original = await window.F1_TRANSLATION.transcribe(recordingUrls(clip, true), loading => {
           state.working = loading ? 'model' : 'transcription';
           redrawTimeline();
         });
@@ -1272,6 +1278,7 @@
   }
 
   function stopAudio() {
+    cancelRecordingAttempt();
     if (recording) {
       recording = null;
       recordingSources = [];
@@ -1283,31 +1290,58 @@
     updateRadioBars();
   }
 
+  function cancelRecordingAttempt() {
+    clearTimeout(recordingAttempt?.timeout);
+    recordingAttempt = undefined;
+  }
+
   function playRecording() {
-    const selected = recording;
     const source = recordingSources[0];
-    if (!selected || !source) return;
+    if (!recording || !source) return;
+    cancelRecordingAttempt();
     if (audio.src !== source || audio.error) audio.src = source;
     if (audio.ended) audio.currentTime = 0;
-    audio.play().catch(error => {
-      if (recording === selected && recordingSources[0] === source && error.name !== 'AbortError') {
-        if (error.name === 'NotAllowedError') showAudioFailure();
-        else tryNextRecordingSource();
+    const attempt = { timeout: setTimeout(() => tryNextRecordingSource(attempt), 8000), started: false };
+    recordingAttempt = attempt;
+    byId('liveAudioFailure').hidden = true;
+    audio.play().then(() => {
+      if (recordingAttempt !== attempt) return;
+      clearTimeout(attempt.timeout);
+      attempt.started = true;
+    }, error => {
+      if (recordingAttempt !== attempt) return;
+      if (error.name === 'NotAllowedError') {
+        cancelRecordingAttempt();
+        showAudioFailure(true);
+      } else if (error.name === 'AbortError') {
+        cancelRecordingAttempt();
+      } else {
+        tryNextRecordingSource(attempt);
       }
     });
   }
 
-  function tryNextRecordingSource() {
-    if (!recording || !recordingSources.length) return;
+  function tryNextRecordingSource(attempt) {
+    if (!attempt || recordingAttempt !== attempt) return;
+    cancelRecordingAttempt();
     recordingSources.shift();
     if (recordingSources.length) playRecording();
-    else showAudioFailure();
+    else {
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      showAudioFailure();
+    }
   }
 
-  function showAudioFailure() {
-    failedRecordings.add(recording.url);
+  function showAudioFailure(blocked = false) {
+    if (!blocked) failedRecordings.add(recording.url);
     const original = byId('liveRecordingLink');
     original.href = link(recording.originalUrl) || recording.url;
+    original.hidden = blocked;
+    setText('liveAudioFailureText', blocked
+      ? language('浏览器阻止了播放，请再次点击录音。', 'The browser blocked playback. Click the recording again.')
+      : language('这条电台的音源暂不可用。', 'Audio for this radio message is temporarily unavailable.'));
     byId('liveAudioFailure').hidden = false;
     updateRadioBars();
   }
@@ -1611,10 +1645,11 @@
     const selectedRecording = currentDetails?.radio?.find(clip => clip.url === bar.dataset.recording);
     if (!selectedRecording) return;
     if (recording?.url === selectedRecording.url && !audio.paused && !audio.ended) {
+      cancelRecordingAttempt();
       audio.pause();
       return;
     }
-    if (recording === selectedRecording && recordingSources.length && !audio.error) {
+    if (recording?.url === selectedRecording.url && recordingSources.length && !audio.error) {
       playRecording();
       return;
     }
@@ -1638,7 +1673,10 @@
       updateNewMessages();
     }
   }, { passive: true });
-  audio.addEventListener('error', () => { if (audio.error) tryNextRecordingSource(); });
+  audio.addEventListener('error', () => {
+    // Before playback starts, the play promise already handles the same media error.
+    if (audio.error && recordingAttempt?.started) tryNextRecordingSource(recordingAttempt);
+  });
   for (const event of ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata']) {
     audio.addEventListener(event, () => updateRadioBars());
   }

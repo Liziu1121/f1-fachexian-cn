@@ -72,8 +72,15 @@
     const match = /^\/static\/(20\d{2})\/\d{4}-\d{2}-\d{2}_([^/?#]+)\/\d{4}-\d{2}-\d{2}_([^/?#]+)\/TeamRadio\/([\w.-]+\.mp3)$/i.exec(path);
     if (!match || !/^[A-Z]{3}$/.test(driverCode ?? '')) return;
     const [, year, event, session, filename] = match;
-    const folder = value => encodeURIComponent(decodeURIComponent(value).replaceAll('_', ' '));
-    return `https://raw.githubusercontent.com/TracingInsights/${year}/main/${folder(event)}/${folder(session)}/${driverCode}/radio/${filename}`;
+    const folder = value => {
+      try { return encodeURIComponent(decodeURIComponent(value).replaceAll('_', ' ')); }
+      catch { return ''; }
+    };
+    const eventFolder = folder(event);
+    const sessionFolder = folder(session);
+    if (eventFolder && sessionFolder) {
+      return `https://raw.githubusercontent.com/TracingInsights/${year}/main/${eventFolder}/${sessionFolder}/${driverCode}/radio/${filename}`;
+    }
   }
 
   async function readSamples(sources, AudioContext) {
@@ -147,15 +154,11 @@
     });
   }
 
-  function transcribe(clip, sources, onModelLoading) {
+  function transcribe(sources, onModelLoading) {
     const AudioContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     if (!AudioContext || typeof Worker !== 'function') return Promise.reject(new Error('unsupported'));
-    const original = clip.originalUrl || clip.url;
-    let alternate;
-    try { alternate = mirroredAudio(original, clip.driver?.code); } catch { /* invalid archive path */ }
-    const urls = [...new Set([alternate, ...sources].filter(Boolean))];
     const task = transcriptionQueue.then(async () => {
-      const samples = await readSamples(urls, AudioContext);
+      const samples = await readSamples(sources, AudioContext);
       for (let attempt = 0; attempt < 2; attempt++) {
         try { return await runWorker(attempt ? boostSpeech(samples) : samples, onModelLoading); }
         catch (error) {
@@ -167,5 +170,5 @@
     return task;
   }
 
-  window.F1_TRANSLATION = { translate, transcribe };
+  window.F1_TRANSLATION = { translate, transcribe, mirroredAudio };
 })();

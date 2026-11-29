@@ -227,3 +227,4 @@ Turn One 赛道数据|Turn One circuit data
 本场归档暂不可用，可以点击刷新重试。|The session archive is unavailable. Refresh to retry.
 赛后快照 · 最快圈分段|Post-session snapshot · Fastest lap sectors
 这条电台的音源暂不可用。|Audio for this radio message is temporarily unavailable.
+浏览器阻止了播放，请再次点击录音。|The browser blocked playback. Click the recording again.
