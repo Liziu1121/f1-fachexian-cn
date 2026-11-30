@@ -8,6 +8,7 @@
   const idle = byId('liveIdle');
   const fullscreen = byId('liveFullscreen');
   const audio = byId('liveAudio');
+  const commentarySelect = byId('liveCommentarySource');
   const refreshButton = byId('liveRefresh');
   const liveGrid = raceData.querySelector('.live-grid');
   const { painter, follow, isFresh } = window.F1_LIVE_POSITIONS;
@@ -1469,6 +1470,50 @@
     }
   }
 
+  const commentarySources = {
+    bilibili: {
+      url: 'https://live.bilibili.com/23954427',
+      embed: 'https://www.bilibili.com/blackboard/live/live-activity-player.html?cid=23954427&danmaku=0&recommend=0&mute=1',
+      label: ['打开 B 站直播间', 'Open the Bilibili live room'],
+      note: ['主播开播时可听解说，关播时直播间可能轮播。点击播放器的扬声器图标开启声音。',
+        'Live commentary is available when the host is on air. The room may play recordings off air. Use the speaker control to turn on sound.'],
+    },
+    bbc: {
+      url: 'https://www.bbc.co.uk/sounds/play/live:bbc_radio_five_live_sports_extra',
+      label: ['在 BBC Sounds 收听', 'Listen on BBC Sounds'],
+      note: ['英文广播。英国地区可收听，场次以 BBC 节目单为准。',
+        'English radio for UK listeners. Check the BBC schedule for the session.'],
+    },
+    tencent: {
+      url: 'https://sports.qq.com/',
+      label: ['打开腾讯体育', 'Open Tencent Sports'],
+      note: ['在腾讯体育的赛车栏目看中文转播。部分场次需腾讯 SVIP。',
+        'Find the Chinese broadcast under Motorsports. Some sessions require Tencent SVIP.'],
+    },
+    greatsports: {
+      url: 'https://www.sina.cn/media/1797246290',
+      label: ['查看五星体育节目预告', 'See Great Sports broadcast announcements'],
+      note: ['通过五星体育官方账号查看本场中文转播时间。', 'Check Great Sports for the Chinese TV broadcast schedule.'],
+    },
+  };
+
+  function drawCommentary() {
+    const source = commentarySources[commentarySelect.value];
+    const player = byId('liveCommentaryPlayer');
+    player.hidden = !source?.embed;
+    if (source?.embed) {
+      if (player.getAttribute('src') !== source.embed) player.src = source.embed;
+    } else {
+      player.removeAttribute('src');
+    }
+    byId('liveCommentaryInfo').hidden = !source;
+    if (source) {
+      byId('liveCommentaryLink').href = source.url;
+      setText('liveCommentaryLink', language(...source.label));
+      setText('liveCommentaryNote', language(...source.note));
+    }
+  }
+
   function hide() {
     visible = false;
     drawBackup(false);
@@ -1482,6 +1527,9 @@
     circuitMap.drawPositions(null);
     leaveScreenFocus();
     stopAudio();
+    commentarySelect.value = '';
+    byId('liveCommentary').open = false;
+    drawCommentary();
   }
 
   function startViewTimer() {
@@ -1522,6 +1570,7 @@
     followFeed.refresh();
     refresh();
   });
+  commentarySelect.addEventListener('change', drawCommentary);
   byId('liveChooseTiming').addEventListener('click', event => {
     timingChoice = event.currentTarget.dataset.backup === 'true' ? 'native' : 'backup';
     draw();
@@ -1700,6 +1749,7 @@
   window.addEventListener('f1:language', () => {
     if (visible) {
       updateFullscreen();
+      drawCommentary();
       draw();
     }
   });

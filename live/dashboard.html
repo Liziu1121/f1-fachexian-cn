@@ -1,5 +1,25 @@
   <section class="frame section page live-page" id="live" data-page="live" hidden>
     <div class="live-screen" id="liveScreen">
+      <details class="live-commentary" id="liveCommentary">
+        <summary>直播解说</summary>
+        <div class="live-commentary-panel">
+          <div class="live-commentary-controls">
+            <label for="liveCommentarySource">解说来源</label>
+            <select id="liveCommentarySource">
+              <option value="" selected>关闭解说</option>
+              <option value="bilibili">胡闹P房（中文，站内播放）</option>
+              <option value="bbc">BBC Radio（英文，外部收听）</option>
+              <option value="tencent">腾讯体育（中文，外部转播）</option>
+              <option value="greatsports">五星体育（中文，节目预告）</option>
+            </select>
+            <div id="liveCommentaryInfo" hidden>
+              <p class="sub" id="liveCommentaryNote" role="status"></p>
+              <a class="text-link" id="liveCommentaryLink" target="_blank" rel="noopener noreferrer"></a>
+            </div>
+          </div>
+          <iframe id="liveCommentaryPlayer" class="live-commentary-player" title="胡闹P房直播播放器" allow="autoplay; encrypted-media; fullscreen" allowfullscreen hidden></iframe>
+        </div>
+      </details>
       <section class="live-idle" id="liveIdle" aria-labelledby="liveIdleTitle">
         <div>
           <div class="live-idle-signal" aria-hidden="true"><i></i><i></i><i></i></div>

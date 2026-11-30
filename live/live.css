@@ -21,6 +21,18 @@ body:has(#live:not([hidden])) #breadcrumb { display: none; }
 body:has(.live-screen[data-focus]) { overflow: hidden; }
 .live-screen .sub { color: var(--pit-muted); }
 
+.live-commentary { margin-block-end: 8px; }
+.live-commentary summary { display: flex; align-items: center; gap: 8px; width: max-content; min-height: 32px; margin-inline-start: auto; padding: 4px 10px; border: 1px solid var(--pit-edge); border-radius: 7px; background: var(--pit-panel); color: inherit; cursor: pointer; font-size: .83rem; }
+.live-commentary summary::-webkit-details-marker { display: none; }
+.live-commentary summary::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-2px) rotate(45deg); }
+.live-commentary[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.live-commentary summary:is(:hover, :focus-visible) { border-color: var(--pit-accent); color: var(--pit-accent); }
+.live-commentary-panel { display: flex; flex-wrap: wrap; align-items: start; justify-content: flex-end; gap: 10px 16px; margin-block-start: 6px; padding: 10px; border: 1px solid var(--pit-edge); border-radius: 8px; background: var(--pit-panel); }
+.live-commentary-controls { flex: 0 1 355px; min-width: 0; display: grid; gap: 5px; font-size: .83rem; }
+.live-commentary-controls select { width: 100%; min-height: 34px; padding: 4px 8px; border: 1px solid var(--pit-edge); border-radius: 5px; color: inherit; background: var(--pit-raised); color-scheme: dark; font: inherit; }
+.live-commentary-controls p { margin: 2px 0 4px; }
+.live-commentary-player { flex: 0 1 420px; width: min(100%, 420px); aspect-ratio: 16 / 9; border: 0; border-radius: 6px; background: var(--pit-bg); }
+
 .live-session {
   position: relative;
   min-width: 0;

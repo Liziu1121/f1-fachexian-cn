@@ -6,6 +6,14 @@ F1 官方计时|Official F1 Live Timing
 赛况动态|Track updates
 赛会消息|Race control
 车队电台|Team radio
+直播解说|Live commentary
+解说来源|Commentary source
+关闭解说|Commentary off
+胡闹P房（中文，站内播放）|Hu Nao P Room (Chinese, in-page player)
+BBC Radio（英文，外部收听）|BBC Radio (English, external player)
+腾讯体育（中文，外部转播）|Tencent Sports (Chinese, external broadcast)
+五星体育（中文，节目预告）|Great Sports (Chinese, broadcast schedule)
+胡闹P房直播播放器|Hu Nao P Room Bilibili live player
 刷新|Refresh
 车手时间差|Driver gaps
 最快圈|Fastest lap
