@@ -16,6 +16,7 @@
   const followFeed = follow((packet, layout, unavailable, failed) => {
     if (packet && packet !== livePacket) {
       livePacket = packet;
+    if (packet) window.dispatchEvent(new CustomEvent("f1:race-packet", { detail: packet }));
       updateQualifyingProgress(liveSession, packet);
       rememberSectorBests(packet.rows);
       if (packetFinished(liveSession, packet) && !sameSession(liveSession, finishedSession?.session)) {
@@ -1024,7 +1025,10 @@
   }
 
   function drawBulletins(news, bulletins) {
-    const items = news?.items?.filter(item => item.onSite && item.id || link(item.url)) ?? [];
+    const breaking = window.F1_BREAKING_NEWS.news(window.F1_DATA.races, window.F1_CONTENT_EXTRAS.raceNewsNames, livePacket)
+      .reverse().map(({item}) => ({id:item[0], date:Date.parse(item[1]), title:item[2], titleZh:item[6].title, source:item[7].source, onSite:true}));
+    const regular = news?.items?.filter(item => item.onSite && item.id || link(item.url)) ?? [];
+    const items = [...new Map([...breaking, ...regular].map(item => [item.id ?? item.url, item])).values()];
     setMarkup('liveHeadlines', items.length ? `<ul class="live-feed live-articles">${items.map(item => {
       const translated = !english() && item.titleZh;
       const lang = translated ? 'zh-CN' : 'en';

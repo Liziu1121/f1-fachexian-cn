@@ -1,5 +1,33 @@
 [
   {
+    "asset": "trackside-images/2026/F1_Grand_Prix_of_Qatar/2307384297.webp",
+    "source": "https://www.formula1.com/en/latest/article/what-the-teams-said-race-day-in-qatar-2026.g6YbgxKkDW7Udph8h1Yti",
+    "people": [
+      "RUS"
+    ],
+    "round": "qatar",
+    "scene": "George Russell driving the number 63 Mercedes in the Qatar Grand Prix at Lusail",
+    "captionZh": "乔治·拉塞尔驾驶 63 号梅赛德斯赛车参加卡塔尔站正赛。",
+    "captionEn": "George Russell driving the No. 63 Mercedes in the Qatar Grand Prix.",
+    "stories": [
+      "qatar-russell-front-wing-debris"
+    ]
+  },
+  {
+    "asset": "trackside-images/2026/F1_Grand_Prix_of_Qatar/2307392880.webp",
+    "source": "https://www.formula1.com/en/latest/article/antonelli-wins-qatar-grand-prix-as-car-damage-denies-mercedes-team-mate-russell-a-shot-at-victory.61oCN0LccWDDdxuxJJo8nT",
+    "people": [
+      "NOR"
+    ],
+    "round": "qatar",
+    "scene": "Lando Norris driving for McLaren in the Qatar Grand Prix at Lusail",
+    "captionZh": "兰多·诺里斯驾驶迈凯伦赛车参加卡塔尔站正赛。",
+    "captionEn": "Lando Norris driving his McLaren in the Qatar Grand Prix.",
+    "stories": [
+      "qatar-mclaren-norris-start-response"
+    ]
+  },
+  {
     "asset": "fom-website/2026/Qatar/GettyImages-2307127110.webp",
     "round": "qatar",
     "people": ["ANT"],

@@ -11,6 +11,8 @@ import { patchNews } from './news-overlay.mjs';
 import { editorialPhotos, newsImages, newsPhotoCatalog } from './news-images.mjs';
 import { sourceReports } from './source-reports.mjs';
 import { sourceNews } from './source-news.mjs';
+import '../live/breaking-news.js';
+import { hasEditorialSources } from './editorial-desk.mjs';
 
 const han = value => typeof value === 'string' && /\p{Script=Han}/u.test(value);
 const json = async (path, fallback) => {
@@ -229,6 +231,32 @@ export function licensedNews(articles, now = Date.now()) {
   return { items, notes };
 }
 
+const raceNewsNames = {
+  australia:['澳大利亚','Australian'], china:['中国','Chinese'], japan:['日本','Japanese'], miami:['迈阿密','Miami'],
+  canada:['加拿大','Canadian'], monaco:['摩纳哥','Monaco'], 'barcelona-catalunya':['巴塞罗那','Barcelona-Catalunya'],
+  austria:['奥地利','Austrian'], 'great-britain':['英国','British'], belgium:['比利时','Belgian'], hungary:['匈牙利','Hungarian'],
+  netherlands:['荷兰','Dutch'], italy:['意大利','Italian'], spain:['西班牙','Spanish'], azerbaijan:['阿塞拜疆','Azerbaijan'],
+  bahrain:['巴林','Bahrain'], singapore:['新加坡','Singapore'], 'united-states':['美国','United States'],
+  mexico:['墨西哥城','Mexico City'], brazil:['圣保罗','São Paulo'], 'las-vegas':['拉斯维加斯','Las Vegas'],
+  qatar:['卡塔尔','Qatar'], 'abu-dhabi':['阿布扎比','Abu Dhabi'],
+};
+
+async function archivedRaceNews(site, cacheDir) {
+  const service = globalThis.F1_BREAKING_NEWS;
+  const source = await readFile(join(site, 'data.js'), 'utf8');
+  const races = JSON.parse(source.match(/^window\.F1_DATA\s*=\s*(\{[^\r\n]+\});/m)?.[1] ?? '{}').races;
+  const path = join(cacheDir, 'race-news.json');
+  const saved = await json(path, {});
+  const archived = await json(join(cacheDir, 'snapshots.json'), {});
+  const packet = await request(service.endpoint).then(response => response.json()).catch(() => null);
+  const packets = [packet, ...Object.values(archived.archives ?? {}).map(details =>
+    ({ ...details.session, events: details.events }))];
+  for (const entry of packets.flatMap(p => service.news(races, raceNewsNames, p))) saved[entry.item[0]] ??= entry;
+  await writeJson(path, saved);
+  const entries = Object.values(saved);
+  return { items: entries.map(entry => entry.item), notes: Object.fromEntries(entries.map(entry => [entry.item[0], entry.note])) };
+}
+
 export async function installContent({ root, site, cacheDir, replaceOnce }) {
   const notes = await json(join(root, 'content', 'news-notes.json'), {});
   const licensed = licensedNews(await readFile(join(root, 'content', 'licensed-news.json'), 'utf8')
@@ -263,13 +291,17 @@ export async function installContent({ root, site, cacheDir, replaceOnce }) {
   douyin.items = [...new Map([...douyin.items, ...publicItems].filter(item => /^\d{19}$/.test(item.id) &&
     Number.isFinite(Date.parse(item.stamp)) && typeof item.title === 'string').map(item => [item.id, item])).values()]
     .sort((a, b) => Date.parse(b.stamp) - Date.parse(a.stamp));
-  const [externalNews, editorial, sourced, photoCatalog] = await Promise.all([
-    buildNews(site, cacheDir, notes, edition), writeReports(site, media), sourceReports(root, cacheDir, media), newsPhotoCatalog(site),
+  const [externalNews, editorial, sourced, photoCatalog, breaking] = await Promise.all([
+    buildNews(site, cacheDir, notes, edition), writeReports(site, media), sourceReports(root, cacheDir, media), newsPhotoCatalog(site), archivedRaceNews(site, cacheDir),
   ]);
-  Object.assign(notes, editorial.notes, licensed.notes, sourced.notes);
-  const desk = await sourceNews(externalNews.items, notes, editorial, cacheDir);
+  Object.assign(notes, editorial.notes, licensed.notes, sourced.notes, breaking.notes);
+  const desk = await sourceNews(externalNews.items, notes, editorial, cacheDir, {
+    rounds: raceNewsNames, people: photoCatalog.people,
+    seeds: sourced.items.filter(row => row[7].editorial === 'original'),
+    endpoint: process.env.F1_NEWS_MODEL,
+  });
   Object.assign(notes, desk.notes);
-  const merged = new Map([...externalNews.items, ...editorial.items, ...licensed.items, ...sourced.items, ...desk.items]
+  const merged = new Map([...externalNews.items, ...editorial.items, ...licensed.items, ...sourced.items, ...desk.items, ...breaking.items]
     .map(row => [row[0], row]));
   const publishedNotes = {};
   const originalItems = [...merged.values()].map(row => {
@@ -277,17 +309,26 @@ export async function installContent({ root, site, cacheDir, replaceOnce }) {
     const onSite = Boolean((note?.fullTextZh?.length || note?.body?.length) &&
       (note?.fullTextEn?.length || note?.bodyEn?.length));
     if (!onSite) return [...row.slice(0, 7), { ...row[7], onSite }];
-    const bodyRevision = createHash('sha256').update(JSON.stringify(note)).digest('hex').slice(0, 16);
+    const bodyRevision = note.revision || createHash('sha256').update(JSON.stringify(note)).digest('hex').slice(0, 16);
     const versioned = { ...note, revision: bodyRevision };
     publishedNotes[row[0]] = versioned;
     notes[row[0]] = versioned;
     return [...row.slice(0, 7), { ...row[7], onSite, bodyRevision }];
   }).sort((a, b) => Date.parse(b[1]) - Date.parse(a[1]));
   const photoEvidence = await editorialPhotos(root, cacheDir, externalNews.items, photoCatalog);
-  const feed = { ...externalNews, items: newsImages(originalItems, notes, media, externalNews.items, photoCatalog, photoEvidence),
-    leadId: originalItems.find(row => row[7].onSite)?.[0] };
-  const newsStoryPhotos = Object.fromEntries(photoEvidence.flatMap(photo => (photo.stories || [])
-    .map(id => [id, { image: photo.url, photoCaption: { zh: photo.captionZh, en: photo.captionEn } }])));
+  const feed = { ...externalNews, editorialEdition: desk.edition, items: newsImages(originalItems, notes, media, photoCatalog, photoEvidence),
+    leadId: originalItems.find(row => row[7].onSite && row[7].editorial === 'original')?.[0] ??
+      originalItems.find(row => row[7].onSite)?.[0] };
+  for (const row of feed.items.filter(row => row[7].onSite)) {
+    const info = row[7];
+    if (info.editorial === 'original' && !hasEditorialSources(publishedNotes[row[0]].references)) {
+      throw new Error(`Missing verifiable Sky Sports or Motorsport.com link for ${row[0]}`);
+    }
+    if (info.photoPeople?.length && (info.photoPeople.length !== info.photoSubjects?.length ||
+        !info.photoPeople.every(code => info.photoSubjects.includes(code)))) {
+      throw new Error(`Editorial cover subject mismatch for ${row[0]}`);
+    }
+  }
   await writeJson(join(site, 'api', 'news', 'generated.json'), publishedNotes);
   await writeJson(join(site, 'api', 'news', 'latest.json'), feed);
   await mkdir(join(site, 'api', 'videos'), { recursive: true });
@@ -304,7 +345,7 @@ export async function installContent({ root, site, cacheDir, replaceOnce }) {
     patch('app.js', (js, replace) => patchHeroPhoto(patchNews(js, replace))),
     patch('video.js', patchVideo),
     patch('index.html', (html, replace) => patchIndex(patchHeroMarkup(html), replace)),
-    writeFile(join(site, 'content-data.js'), 'window.F1_CONTENT_EXTRAS=' + JSON.stringify({ douyin, biliItems: videos.items, biliStatus: videos.status, feed, notes, newsStoryPhotos, sectors, ...photoSelection }) + ';\n'),
+    writeFile(join(site, 'content-data.js'), 'window.F1_CONTENT_EXTRAS=' + JSON.stringify({ douyin, biliItems: videos.items, biliStatus: videos.status, feed, notes, raceNewsNames, sectors, ...photoSelection }) + ';\n'),
   ]);
   console.log('Content ready: ' + feed.items.length + ' recent news items, ' + douyin.items.length + ' verified Douyin videos.');
   return feed;

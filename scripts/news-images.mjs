@@ -12,10 +12,6 @@ const aliases = {
   china: ['chinese', 'shanghai'], mexico: ['mexican', 'mexico city'], canada: ['canadian', 'montreal'],
   australia: ['australian', 'melbourne'], austria: ['austrian', 'spielberg'],
 };
-const teamNames = new Map([
-  ['red-bull', 'red bull'], ['racing-bulls', 'racing bulls'], ['aston-martin', 'aston martin'],
-  ...['mercedes', 'ferrari', 'mclaren', 'alpine', 'haas', 'audi', 'williams', 'cadillac'].map(name => [name, name]),
-]);
 const unwanted = /\b(?:betting|odds|tickets|f1 tv|lego|f1 academy|esports|power rankings|winners and losers)\b/;
 const normal = value => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
   .replace(/[^a-z0-9]+/g, ' ').trim();
@@ -67,7 +63,6 @@ function photo(url, text = '') {
 
 const sceneCaption = /\b(?:driving|speaks|talks|interview|press conference|on the podium|looks on|prepares|walks|arrives|aerial|general view|wide view|grandstands)\b/i;
 const wideCaption = /\b(?:aerial|general view|wide view|overview)\b/i;
-const personCover = /^(?:fia|driver|q3-cut)-/;
 const articleUrl = /^https:\/\/www\.formula1\.com\/en\/latest\/article\/[a-z0-9.-]+$/i;
 const attribute = (tag, name) => xmlText(tag.match(new RegExp(`(?:^| )${name}="([^"]*)"`, 'i'))?.[1] || '');
 
@@ -80,7 +75,9 @@ export function imageCaptions(html, url, people) {
     const caption = attribute(tag, 'alt');
     if (!sceneCaption.test(caption) || /w_352\//.test(src) || !photo(src)) return [];
     if (!/^(?:[A-Z .,'’-]+) - [A-Z]+ \d{1,2}:/u.test(caption)) return [];
-    const subjects = centralPeople(caption, people);
+    const description = caption.replace(/^.*? - [A-Z]+ \d{1,2}:\s*/u, '');
+    const visualClause = normal(description.split(sceneCaption)[0]);
+    const subjects = Object.entries(people).filter(([,person]) => words(visualClause, normal(person.en))).map(([code])=>code);
     const neutral = !subjects.length && wideCaption.test(caption);
     return subjects.length || neutral ? [{ src, people: subjects, neutral, scene: caption, source: url }] : [];
   });
@@ -113,20 +110,6 @@ export async function editorialPhotos(root, cacheDir, external, catalog) {
 
 const roundTerms = round => [normal(round), ...(aliases[round] || [])];
 
-function roundPool(round, media, external, byRound) {
-  const matchesRound = (text, key) => byRound.get(key).some(term => words(text, term));
-  const gallery = (media[round]?.photos || []).map(entry => photo(entry.image, entry.source)).filter(Boolean);
-  const headlines = external.flatMap(row => {
-    const candidate = photo(row[5], row[2] + ' ' + (row[7]?.url || ''));
-    if (!candidate || unwanted.test(normal(row[2])) || !matchesRound(candidate.text, round)) return [];
-    // Headlines can discuss one event while showing a photo from another venue.
-    if (!matchesRound(candidate.assetText, round) &&
-        [...byRound.keys()].some(key => key !== round && matchesRound(candidate.assetText, key))) return [];
-    return [candidate];
-  });
-  return [...new Map([...gallery, ...headlines].map(candidate => [candidate.key, candidate])).values()];
-}
-
 function topic(id, kind, title) {
   if (/tyre|tire|technical/.test(title) || id.includes('tyre')) return /tyres?|tires?|pirelli|pit lane/;
   if (id.includes('press-conference')) return /press conference|paddock|media day|preview/;
@@ -141,64 +124,47 @@ function topic(id, kind, title) {
 function storySubjects(row, note, catalog) {
   const [id, , title] = row;
   const declared = row[7].subjects;
-  if (declared?.length) return declared.filter(code => catalog[code]).slice(0, 3);
+  if (Array.isArray(declared)) return [...new Set(declared.filter(code => catalog[code]))];
   const text = id.startsWith('fia-') ? note?.fullTextEn?.[0]?.match(/\binvolving (.+?) in car \d+/)?.[1] :
     id.startsWith('q3-cut-') ? note?.fullTextEn?.[0] : title;
   return centralPeople(text || '', catalog);
 }
 
-export function newsImages(rows, notes, media, external, catalog, editorials) {
+export function newsImages(rows, notes, media, catalog, editorials) {
   const { people, circuits } = catalog;
   const byRound = new Map(Object.keys(media).map(round => [round, roundTerms(round)]));
-  const rounds = new Map([...byRound.keys()].map(round => [round, roundPool(round, media, external, byRound)]));
   const pool = [...new Map(editorials.map(item => [item.key, item])).values()].map(item => ({
     ...item,
-    team: item.team || [...teamNames].find(([, name]) => words(normal(item.scene || ''), name))?.[0],
-    round: item.round || [...byRound].find(([, terms]) => terms.some(term => words(item.assetText, term)))?.[0] ||
-      [...byRound].find(([, terms]) => terms.some(term => words(item.text, term)))?.[0],
+    round: item.round || [...byRound].find(([, terms]) => terms.some(term => words(item.assetText, term)))?.[0],
   }));
   const usage = new Map();
-  const recentlyUsed = [];
   return rows.map(row => {
     const [id, stamp, title, , kind, , , info] = row;
     if (!info?.onSite) return row;
     const subjects = storySubjects(row, notes[id], people);
-    const personStory = subjects.length || info.subjects?.length || personCover.test(id) || /^.+? (?:wins|leads)\b/i.test(title);
-    const team = !personStory && [...teamNames].find(([, name]) => normal(title).startsWith(name + ' '))?.[0];
-    const assigned = pool.filter(photo => photo.stories?.includes(id));
-    const verified = pool.filter(candidate => personStory ? candidate.people?.includes(subjects[0]) : team && candidate.team === team);
-    const neutral = pool.filter(candidate => candidate.neutral && candidate.round === info.round);
-    const candidates = assigned.length || personStory || team ? [...new Set([...assigned, ...verified, ...neutral])] :
-      (rounds.get(info.round) || []);
+    const matching = pool.filter(candidate => {
+      const shown = candidate.people ?? [];
+      if (!shown.length || shown.some(code => !people[code])) return false;
+      return shown.length === subjects.length && subjects.every(code => shown.includes(code));
+    });
+    const neutral = pool.filter(candidate => candidate.neutral && !candidate.people?.length && candidate.round === info.round);
+    const candidates = matching.length ? matching : neutral;
     const map = circuits[info.round];
     if (!candidates.length) return [...row.slice(0, 5), map || '', row[6],
-      { ...info, photoReference: true, photoKind: map ? 'circuit' : 'none' }];
-    const alternate = verified.some(candidate => !recentlyUsed.includes(candidate.key));
+      { ...info, photoReference: true, photoKind: map ? 'circuit' : 'none', photoPeople: [], photoSubjects: subjects }];
     const scene = topic(id, kind, normal(title));
     const year = new Date(stamp).getUTCFullYear();
-    let best, bestScore = -Infinity;
-    for (const candidate of candidates) {
-      const sameYear = candidate.year === year;
-      const named = candidate.people?.includes(subjects[0]);
-      const inRound = candidate.round && candidate.round === info.round;
-      const score = (candidate.stories?.includes(id) ? 180 : 0) + (named ? 75 : 0) +
-        (named ? 10 * subjects.filter(code => candidate.people.includes(code)).length : 0) +
-        (inRound ? 28 : 0) + (scene.test(candidate.text) ? 16 : 0) + (sameYear ? 8 : 0) -
-        (candidate.neutral ? 18 : 0) - 7 * (usage.get(candidate.key) || 0) -
-        (recentlyUsed.includes(candidate.key) ? (alternate ? 68 : 24) : 0);
-      if (score > bestScore) { best = candidate; bestScore = score; }
-    }
+    const score = photo => (photo.stories?.includes(id) ? 150 : 0) + (photo.round === info.round ? 35 : 0) +
+      (scene.test(photo.text) ? 15 : 0) + (photo.year === year ? 8 : 0) - 9 * (usage.get(photo.key) || 0);
+    const best = candidates.reduce((first, next) => score(next) > score(first) ? next : first);
     usage.set(best.key, (usage.get(best.key) || 0) + 1);
-    recentlyUsed.unshift(best.key);
-    if (recentlyUsed.length > 9) recentlyUsed.pop();
-    const editorial = Boolean(best.people?.length || best.neutral);
-    const archived = best.year < year || (editorial && (!best.round || best.round !== info.round));
-    const caption = best.people?.length ? {
-      zh: best.captionZh || best.people.map(code => people[code].zh).join('、'),
-      en: best.captionEn || best.people.map(code => people[code].en).join(', '),
+    const shown = best.people ?? [];
+    const caption = shown.length ? {
+      zh: best.captionZh || shown.map(code => people[code].zh).join('、'),
+      en: best.captionEn || shown.map(code => people[code].en).join(', '),
     } : undefined;
     return [...row.slice(0, 5), best.url, row[6], { ...info, photoReference: true,
-      photoKind: editorial ? 'editorial' : 'context', photoArchived: archived, photoCaption: caption,
-      photoPeople: best.people }];
+      photoKind: 'editorial', photoArchived: best.year < year || best.round !== info.round, photoCaption: caption,
+      photoPeople: shown, photoSubjects: subjects, photoTeam: best.team }];
   });
 }

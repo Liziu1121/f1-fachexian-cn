@@ -5,7 +5,7 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: '37 * * * *'
+    - cron: '13,43 * * * *'
 
 permissions:
   contents: read
@@ -14,12 +14,12 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 24
     steps:
       - uses: actions/checkout@v6
         with:
@@ -35,8 +35,12 @@ jobs:
           restore-keys: f1-live-v1-
       - name: Prepare the public site and data snapshots
         run: python3 scripts/build-mirror.py
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/f1-news-model
+          key: f1-editorial-qwen3-4b-b6800
       - name: Add the live centre and refresh news and video
-        run: node scripts/build-live.mjs
+        run: bash scripts/build-with-news-model.sh
       - name: Check the mobile cover once per session
         id: mobile_photo
         continue-on-error: true

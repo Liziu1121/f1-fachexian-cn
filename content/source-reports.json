@@ -1,5 +1,163 @@
 [
   {
+    "id": "qatar-mclaren-norris-start-response",
+    "date": "2026-12-02T16:53:36Z",
+    "round": "qatar",
+    "source": "F1 发车线",
+    "subjects": [
+      "NOR"
+    ],
+    "references": [
+      {
+        "name": "Sky Sports",
+        "url": "https://www.skysports.com/f1/news/13618293/qatar-grand-prix-martin-brundles-verdict-on-mercedes-dominance-george-russell-damage-and-struggle-for-ferraris"
+      },
+      {
+        "name": "Motorsport.com",
+        "url": "https://au.motorsport.com/f1/news/mclaren-apologises-to-lando-norris-for-qatar-start-issue-should-never-happen-twice/10879395/"
+      }
+    ],
+    "titleZh": "迈凯伦就卡塔尔起步问题向诺里斯致歉",
+    "titleEn": "McLaren apologises to Norris over his Qatar getaway",
+    "fullTextZh": [
+      "迈凯伦领队安德烈亚·斯特拉把诺里斯在卡塔尔正赛的起步损失归因于车队端的问题，并表示车队应向车手道歉。Sky Sports 的赛后分析也指出，诺里斯发车时遇到了离合器问题。",
+      "诺里斯原本从第三位出发，起步后跌至第六。队友皮亚斯特里在前方继续争夺领奖台，诺里斯则需要在车阵中追回位置，最终第五完赛。",
+      "斯特拉最在意的是，同类情况此前已经出现过。迈凯伦将复盘起步流程，避免把排位赛争取到的发车优势再次丢在第一个弯之前。"
+    ],
+    "fullTextEn": [
+      "McLaren team principal Andrea Stella said the team owed Lando Norris an apology for the problem that compromised his launch in Qatar. Sky Sports’ race analysis identified a clutch issue as he got away.",
+      "Norris started third and fell to sixth on the opening lap. Oscar Piastri was able to fight for a podium from the front group, while Norris had to recover through traffic before finishing fifth.",
+      "Stella’s concern was that the team had seen this kind of issue before. The launch procedure is the point McLaren needs to address if it is to protect the positions earned in qualifying."
+    ]
+  },
+  {
+    "id": "qatar-lawson-lindblad-apology",
+    "date": "2026-12-02T16:53:35Z",
+    "round": "qatar",
+    "source": "F1 发车线",
+    "subjects": [
+      "LAW",
+      "LIN"
+    ],
+    "references": [
+      {
+        "name": "Sky Sports",
+        "url": "https://www.skysports.com/f1/news/13618293/qatar-grand-prix-martin-brundles-verdict-on-mercedes-dominance-george-russell-damage-and-struggle-for-ferraris"
+      },
+      {
+        "name": "Motorsport.com",
+        "url": "https://www.motorsport.com/f1/news/liam-lawson-apologises-for-rude-clash-with-arvid-lindblad-in-qatar-gp/10879481/"
+      }
+    ],
+    "titleZh": "劳森为卡塔尔首圈碰撞向林德布拉德道歉",
+    "titleEn": "Lawson apologises to Lindblad after their Qatar first-lap clash",
+    "fullTextZh": [
+      "红牛二队两辆赛车在卢赛尔首圈交锋后，劳森向队友林德布拉德道歉。他赛后解释，自己直到二号弯出弯附近才意识到队友仍在外侧。",
+      "两人在二号弯接触后，林德布拉德驶入砂石区，跌到车阵后方，并在稍后退赛。劳森继续参赛，最终排名第九。",
+      "林德布拉德认为当时的攻防过于激进，也提到两人整季经常在争夺同样的位置。劳森说自己并非有意造成接触，两人的说法交代了各自在弯中看到的局面。"
+    ],
+    "fullTextEn": [
+      "Liam Lawson apologised to Racing Bulls team-mate Arvid Lindblad after their first-lap contact at Lusail. Lawson said he had not realised until late in Turn 2 that Lindblad was still alongside on the outside.",
+      "The two cars came together at Turn 2. Lindblad went into the gravel, dropped to the back and retired later in the race. Lawson continued and took ninth place.",
+      "Lindblad felt the move had been too aggressive, while noting the pair had often raced for the same positions this year. Lawson’s apology and Lindblad’s account set out what each driver saw as they fought for the corner."
+    ]
+  },
+  {
+    "id": "qatar-ferrari-hold-position-order",
+    "date": "2026-12-02T16:53:34Z",
+    "round": "qatar",
+    "source": "F1 发车线",
+    "subjects": [
+      "LEC",
+      "HAM"
+    ],
+    "references": [
+      {
+        "name": "Sky Sports",
+        "url": "https://www.skysports.com/f1/news/13617913/qatar-gp-kimi-antonelli-wins-after-george-russell-slowed-by-debris-and-damage-on-mercedes-car-by-polystyrene-block-at-lusail"
+      },
+      {
+        "name": "Motorsport.com",
+        "url": "https://www.motorsport.com/f1/news/fred-vasseur-hits-back-at-ferrari-team-orders-questions-nothing-happened-today/10879345/"
+      }
+    ],
+    "titleZh": "法拉利为何在卡塔尔末段要求勒克莱尔保持位置",
+    "titleEn": "Why Ferrari told Leclerc to hold position behind Hamilton in Qatar",
+    "fullTextZh": [
+      "卡塔尔正赛临近结束时，勒克莱尔追到汉密尔顿身后。法拉利随后通过无线电要求勒克莱尔维持当时的顺序，两辆车最终分别以第六和第七名冲线。",
+      "车队领队弗雷德里克·瓦塞尔赛后面对有关队内指令的追问，重点谈到两辆赛车在卢赛尔没有发生冲突。卡塔尔站的指令紧接着拉斯维加斯站两名车手接触之后，因而格外受到关注。",
+      "这次无线电指令只处理了卡塔尔末段两辆车的顺序。报道未显示车队借此对两位车手的长期优先顺序作出安排。"
+    ],
+    "fullTextEn": [
+      "Charles Leclerc closed up to Lewis Hamilton in the final laps in Qatar. Ferrari told Leclerc over the radio to keep the order as it stood, and the cars finished sixth and seventh.",
+      "Asked about team orders after the race, Ferrari principal Frédéric Vasseur stressed that the two cars had avoided an incident at Lusail. The instruction drew attention after Hamilton and Leclerc made contact in Las Vegas.",
+      "The radio call settled the order of the two Ferraris for the closing laps in Qatar. The accounts of that decision did not establish a longer-term priority between the drivers."
+    ]
+  },
+  {
+    "id": "qatar-wolff-early-mercedes-order",
+    "date": "2026-12-02T16:53:33Z",
+    "round": "qatar",
+    "source": "F1 发车线",
+    "subjects": [
+      "ANT",
+      "RUS"
+    ],
+    "references": [
+      {
+        "name": "Sky Sports",
+        "url": "https://www.skysports.com/f1/news/13617913/qatar-gp-kimi-antonelli-wins-after-george-russell-slowed-by-debris-and-damage-on-mercedes-car-by-polystyrene-block-at-lusail"
+      },
+      {
+        "name": "Motorsport.com",
+        "url": "https://www.motorsport.com/f1/news/the-reason-for-toto-wolff-stopping-kimi-antonellis-fight-with-george-russell-at-f1s-qatar-gp/10879607/"
+      }
+    ],
+    "titleZh": "沃尔夫解释卡塔尔初段叫停梅赛德斯队内攻防",
+    "titleEn": "Wolff explains his early call for the Mercedes drivers to stop fighting in Qatar",
+    "fullTextZh": [
+      "拉塞尔从杆位起步，安东内利在卡塔尔正赛初段几次尝试进攻。沃尔夫担心缠斗给身后的赛车留下机会，通过无线电让两人暂时停止对抗。",
+      "沃尔夫赛后向 Motorsport.com 解释，这几次攻防让他想起梅赛德斯曾在巴塞罗那因队友相撞损失两辆赛车。他的优先事项是让两车先把领先优势建立起来。",
+      "比赛随后进入另一种局面。拉塞尔底板受损、速度下降后，沃尔夫说车队重新允许两人竞争。安东内利在后段取得领先，并拿下正赛胜利。"
+    ],
+    "fullTextEn": [
+      "George Russell started from pole in Qatar and Kimi Antonelli challenged him more than once in the opening stint. Toto Wolff intervened on the radio to give the two Mercedes cars room to build a lead over the field.",
+      "Wolff told Motorsport.com the battle recalled the loss of both Mercedes cars after contact between team-mates in Barcelona. At Lusail the immediate priority was to protect both cars while they established a gap.",
+      "The situation changed once Russell was hindered by floor damage. Wolff said the drivers were free to race again at that point. Antonelli took the lead later and won the Grand Prix."
+    ]
+  },
+  {
+    "id": "qatar-russell-front-wing-debris",
+    "date": "2026-12-02T16:53:32Z",
+    "round": "qatar",
+    "source": "F1 发车线",
+    "subjects": [
+      "RUS"
+    ],
+    "references": [
+      {
+        "name": "Sky Sports",
+        "url": "https://www.skysports.com/f1/news/13617922/george-russell-says-he-did-not-want-to-be-gifted-qatar-grand-prix-victory-from-kimi-antonelli-after-sustaining-massive-damage"
+      },
+      {
+        "name": "Motorsport.com",
+        "url": "https://www.motorsport.com/f1/news/like-a-fidget-spinner-george-russell-reveals-staggering-lap-2-damage-after-saying-qatar-gp-sums-up-/10879413/"
+      }
+    ],
+    "titleZh": "拉塞尔底板碎片来源确认，梅赛德斯进站未能取出",
+    "titleEn": "Mercedes identifies the wing fragment that damaged Russell’s floor in Qatar",
+    "fullTextZh": [
+      "梅赛德斯在赛后确认，卡住拉塞尔赛车底部的是林德布拉德赛车脱落的一块前翼部件。卢赛尔的事发区域也散落着泡沫标牌碎片，车队初步判断和赛后检查的结论因此有所不同。",
+      "碎片在比赛初段进入拉塞尔底板附近，破坏了赛车的空气动力表现。技师在他第二次进站时尝试取出卡住的部件，但未能完成清理。",
+      "拉塞尔最终拿到第二。他赛后表示，赛道上的碎片让他感到意外，也不希望队友安东内利让出已经靠比赛取得的胜利。"
+    ],
+    "fullTextEn": [
+      "Mercedes identified the object lodged beneath George Russell’s car as a front-wing component from Arvid Lindblad’s Racing Bulls. Pieces from a polystyrene marker were also on the circuit, which complicated the early assessment.",
+      "Russell picked up the fragment in the opening stages, damaging the floor and affecting the car’s aerodynamic performance. The mechanics attempted to free it at his second stop but were unable to remove it.",
+      "Russell held on to finish second. Afterwards he questioned the amount of debris left on track and said he would not have wanted Kimi Antonelli to hand him the victory."
+    ]
+  },
+  {
     "id": "qatar-pirelli-friday-wear-saturday",
     "date": "2026-11-28T13:07:25Z",
     "round": "qatar",

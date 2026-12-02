@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { recentFiaDocuments, request } from './feeds.mjs';
 import { readPdfText } from './pdf-text.mjs';
+import { hasEditorialSources } from './editorial-desk.mjs';
 
 const events = {
   'Qatar Grand Prix': ['卡塔尔大奖赛', 'qatar'],
@@ -168,9 +169,11 @@ export async function sourceReports(root, cacheDir, media, now = Date.now()) {
   const notes = {};
   const items = [...briefings, ...cases].filter(report => Date.parse(report.date) <= now).map(report => {
     const { id, date, round, source, titleZh, titleEn, fullTextZh, fullTextEn, subjects, sources, references } = report;
-    notes[id] = { title: titleZh, fullTextZh, fullTextEn, sources: references?.map(reference => reference.name) ?? sources };
+    const original = source === 'F1 发车线' && hasEditorialSources(references);
+    notes[id] = { title: titleZh, fullTextZh, fullTextEn, references, sources: references?.map(reference => reference.name) ?? sources };
     return [id, new Date(date).toISOString(), titleEn, '', source === 'FIA' ? '赛事公告与裁决' : '车队与技术动态',
-      media[round]?.photos?.[0]?.image || '', { title: titleZh }, { source, round, subjects, dateOnly: /^\d{4}-\d{2}-\d{2}$/.test(date) }];
+      media[round]?.photos?.[0]?.image || '', { title: titleZh }, { source: source === 'F1 发车线' && !original ? '新闻资料' : source, round, subjects, references,
+        editorial: original ? 'original' : undefined, dateOnly: /^\d{4}-\d{2}-\d{2}$/.test(date) }];
   });
   console.log(`Newsroom: ${briefings.length} source-based articles, ${cases.length} verified FIA decisions.`);
   return { items, notes };
