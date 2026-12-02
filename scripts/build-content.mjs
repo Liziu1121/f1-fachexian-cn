@@ -298,7 +298,6 @@ export async function installContent({ root, site, cacheDir, replaceOnce }) {
   const desk = await sourceNews(externalNews.items, notes, editorial, cacheDir, {
     rounds: raceNewsNames, people: photoCatalog.people,
     seeds: sourced.items.filter(row => row[7].editorial === 'original'),
-    endpoint: process.env.F1_NEWS_MODEL,
   });
   Object.assign(notes, desk.notes);
   const merged = new Map([...externalNews.items, ...editorial.items, ...licensed.items, ...sourced.items, ...desk.items, ...breaking.items]

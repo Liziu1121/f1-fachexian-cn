@@ -5,9 +5,9 @@ import { xmlText } from './feeds.mjs';
 
 const hour = 3600_000;
 const publishers = new Map([
-  ['F1', ['www.formula1.com', /^\/en\/latest\/article\//]],
-  ['Sky Sports', ['www.skysports.com', /^\/f1\/news\//]],
-  ['Motorsport.com', ['www.motorsport.com', /^\/f1\/news\//]],
+  ['F1', [['www.formula1.com'], /^\/en\/latest\/article\//]],
+  ['Sky Sports', [['www.skysports.com'], /^\/f1\/news\//]],
+  ['Motorsport.com', [['www.motorsport.com', 'au.motorsport.com'], /^\/f1\/news\//]],
 ]);
 const ignored = /\b(?:f1 academy|quiz|betting|schedule and how to watch|buy tickets)\b/i;
 const stop = new Set('the for and that with from this says after what why how was grand prix formula will day get could goes'.split(' '));
@@ -17,11 +17,11 @@ function publisherUrl(value, source) {
   if (!rule) return false;
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' && url.hostname === rule[0] && rule[1].test(url.pathname);
+    return url.protocol === 'https:' && rule[0].includes(url.hostname) && rule[1].test(url.pathname);
   } catch { return false; }
 }
 
-const plain = value => xmlText(String(value || '').replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+const plain = value => xmlText(String(value || '').replace(/<\/(?:p|li|h[1-6])>|<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
 
 function sourceBody(html, source) {
   if (source !== 'F1') {
@@ -47,7 +47,11 @@ export async function readSource(row) {
     const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(7500) });
     if (response.ok) {
       const body = sourceBody(await response.text(), publisher);
-      return body.length >= 330 ? { publisher, title: row[2], url: url.href, body } : null;
+      return body.length >= 330 ? { publisher, title: row[2], date: row[1], url: url.href, body } : null;
+    }
+    if (response.status === 404 && publisher === 'Motorsport.com' && url.hostname === 'www.motorsport.com') {
+      url.hostname = 'au.motorsport.com';
+      continue;
     }
     const location = response.headers.get('location');
     if (![301, 302, 303, 307, 308].includes(response.status) || !location) return null;
@@ -114,7 +118,8 @@ export async function sourceNews(rows, existingNotes, results, cacheDir, options
   const edition = await fillEdition({ archive, media, evidence, now, ...options });
   await writeFile(file + '.tmp', JSON.stringify(archive) + '\n');
   await rename(file + '.tmp', file);
-  const entries = Object.values(archive.articles).filter(entry => !entry.item[0].startsWith('original-'));
+  const entries = Object.values(archive.articles).filter(entry => !entry.item[0].startsWith('original-') &&
+    (entry.item[7].editorial !== 'original' || entry.item[7].topicKey));
   console.log(`Editorial window ${edition.window}: ${edition.published}/${edition.target} verified originals. ${newOfficial} new F1 reports.`);
   if (edition.published < edition.target) console.warn('::warning::Editorial edition is short of five verified originals.');
   return { edition, items: entries.map(entry => entry.item), notes: Object.fromEntries(entries.map(entry => [entry.item[0], entry.note])) };

@@ -19,7 +19,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 24
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v6
         with:
@@ -33,14 +33,12 @@ jobs:
           path: .live-cache
           key: f1-live-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: f1-live-v1-
+      - name: Verify editorial sourcing and publication rules
+        run: node --test scripts/editorial-desk.test.mjs
       - name: Prepare the public site and data snapshots
         run: python3 scripts/build-mirror.py
-      - uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/f1-news-model
-          key: f1-editorial-qwen3-4b-b6800
       - name: Add the live centre and refresh news and video
-        run: bash scripts/build-with-news-model.sh
+        run: node scripts/build-live.mjs
       - name: Check the mobile cover once per session
         id: mobile_photo
         continue-on-error: true
