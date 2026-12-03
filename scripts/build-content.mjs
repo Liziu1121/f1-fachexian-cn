@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { officialArticleUrl, officialNewsLinks, request, xmlText } from './feeds.mjs';
-import { circuitMedia, newsWindow, refreshEdition } from './edition.mjs';
+import { circuitMedia, recentNewsCheck, refreshEdition } from './edition.mjs';
 import { circuitPhotoSelection, patchHeroMarkup, patchHeroPhoto } from './home-photo.mjs';
 import { biliAccount, biliId, latestBilibili } from './bilibili-feed.mjs';
 import { recentDouyin } from './douyin-feed.mjs';
@@ -272,7 +272,7 @@ export async function installContent({ root, site, cacheDir, replaceOnce }) {
   await mkdir(cacheDir, { recursive: true });
   const window = Math.floor(Date.now() / (3 * 3600_000));
   const saved = await json(join(cacheDir, 'edition.json'), {});
-  const edition = saved.version === 4 && saved.window === newsWindow() ? saved : null;
+  const edition = recentNewsCheck(saved) ? saved : null;
   const douyinPath = join(cacheDir, 'douyin-public.json');
   const previous = await json(douyinPath, { items: [] });
   const refreshVideos = previous.window !== window;
@@ -314,16 +314,19 @@ export async function installContent({ root, site, cacheDir, replaceOnce }) {
     notes[row[0]] = versioned;
     return [...row.slice(0, 7), { ...row[7], onSite, bodyRevision }];
   }).sort((a, b) => Date.parse(b[1]) - Date.parse(a[1]));
-  const photoEvidence = await editorialPhotos(root, cacheDir, externalNews.items, photoCatalog);
+  const storyUrls = originalItems.filter(row => row[7].onSite).slice(0, 30)
+    .flatMap(row => publishedNotes[row[0]].references?.map(ref => ref.url) ?? []);
+  const photoEvidence = await editorialPhotos(root, cacheDir, externalNews.items, photoCatalog, storyUrls);
   const feed = { ...externalNews, editorialEdition: desk.edition, items: newsImages(originalItems, notes, media, photoCatalog, photoEvidence),
-    leadId: originalItems.find(row => row[7].onSite && row[7].editorial === 'original')?.[0] ??
+    leadId: originalItems.find(row => row[7].onSite && row[7].breaking && Date.now() - Date.parse(row[1]) < 2 * 3600_000)?.[0] ??
+      originalItems.find(row => row[7].onSite && !row[0].startsWith('fia-'))?.[0] ??
       originalItems.find(row => row[7].onSite)?.[0] };
   for (const row of feed.items.filter(row => row[7].onSite)) {
     const info = row[7];
     if (info.editorial === 'original' && !hasEditorialSources(publishedNotes[row[0]].references)) {
       throw new Error(`Missing verifiable Sky Sports or Motorsport.com link for ${row[0]}`);
     }
-    if (info.photoPeople?.length && (info.photoPeople.length !== info.photoSubjects?.length ||
+    if (info.photoPeople?.length && ((info.photoKind !== 'illustration' && info.photoPeople.length !== info.photoSubjects?.length) ||
         !info.photoPeople.every(code => info.photoSubjects.includes(code)))) {
       throw new Error(`Editorial cover subject mismatch for ${row[0]}`);
     }

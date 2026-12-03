@@ -1,5 +1,129 @@
 [
   {
+    "src": "https://cdn-1.motorsport.com/images/amp/254qaPJ0/s1000/max-verstappen-red-bull-racing-3.webp",
+    "source": "https://www.motorsport.com/f1/news/max-verstappen-confirms-final-f1-race-with-gianpiero-lambiase-but-our-friendship-will-remain/10880104/",
+    "round": "abu-dhabi",
+    "people": [
+      "VER",
+      "GLA"
+    ],
+    "archive": true,
+    "scene": "Max Verstappen with race engineer Gianpiero Lambiase, Red Bull Racing",
+    "captionZh": "维斯塔潘与红牛比赛工程师詹皮耶罗·兰比亚塞。",
+    "captionEn": "Max Verstappen with Red Bull race engineer Gianpiero Lambiase.",
+    "stories": [
+      "abu-dhabi-lambiase-final-race"
+    ]
+  },
+  {
+    "src": "https://cdn-1.motorsport.com/images/mgl/27No9xX0/s1000/charles-leclerc-ferrari-lewis-.jpg",
+    "source": "https://www.motorsport.com/f1/news/lewis-hamilton-gave-ferrari-a-plan-on-how-to-manage-his-battles-with-charles-leclerc/10880093/",
+    "round": "mexico",
+    "people": [
+      "HAM",
+      "LEC"
+    ],
+    "archive": true,
+    "scene": "Charles Leclerc and Lewis Hamilton in Mexico",
+    "captionZh": "勒克莱尔与汉密尔顿在墨西哥城站。",
+    "captionEn": "Charles Leclerc and Lewis Hamilton in Mexico.",
+    "stories": [
+      "abu-dhabi-ferrari-hamilton-racing-proposal"
+    ]
+  },
+  {
+    "asset": "trackside-images/2026/F1_Grand_Prix_of_Abu_Dhabi___Previews/2308035775.webp",
+    "source": "https://www.formula1.com/en/latest/article/stroll-confident-that-hell-be-fit-as-aston-martin-run-reserves-in-abu-dhabi-fp1.3ObsIm2uSrERjAEkdaN0NV",
+    "round": "abu-dhabi",
+    "people": [
+      "STR"
+    ],
+    "frame": "Centre",
+    "scene": "Lance Stroll in Abu Dhabi during preparations for the Grand Prix",
+    "captionZh": "兰斯·斯托尔在阿布扎比赛前媒体日。",
+    "captionEn": "Lance Stroll during the Abu Dhabi Grand Prix build-up.",
+    "stories": [
+      "abu-dhabi-aston-martin-fp1-changes"
+    ]
+  },
+  {
+    "asset": "trackside-images/2026/F1_Grand_Prix_of_Mexico___Practice/2302726838.webp",
+    "source": "https://www.formula1.com/en/latest/article/cadillac-ceo-towriss-gives-update-on-hertas-future-as-he-explains-why-the-team-opted-for-bottas-extension.6e7buM26RfuQSk1VzmqY6b",
+    "round": "mexico",
+    "people": [
+      "CHR"
+    ],
+    "frame": "Centre",
+    "scene": "Colton Herta of Cadillac at the Mexico City Grand Prix",
+    "captionZh": "科尔顿·赫塔在墨西哥城大奖赛期间为凯迪拉克工作。",
+    "captionEn": "Cadillac’s Colton Herta at the Mexico City Grand Prix.",
+    "stories": [
+      "abu-dhabi-cadillac-herta-reserve-2027"
+    ]
+  },
+  {
+    "asset": "fom-website/2026/Red%20Bull/SI202612011020_hires_jpeg_24bit_rgb.webp",
+    "source": "https://www.formula1.com/en/latest/article/verstappen-to-race-at-daytona-24-hours-in-2027-aboard-mercedes-gt3.1wEpAl0aqQJ6J6d1y31a7e",
+    "round": "daytona",
+    "people": [
+      "VER"
+    ],
+    "frame": "Centre",
+    "archive": true,
+    "scene": "Max Verstappen competes at Red Bull Legendary Laps in Daytona in November 2026",
+    "captionZh": "维斯塔潘 2026 年 11 月在戴通纳参加 Red Bull Legendary Laps 活动。",
+    "captionEn": "Max Verstappen at Red Bull Legendary Laps in Daytona in November 2026.",
+    "stories": [
+      "daytona-verstappen-gt3-debut-2027"
+    ]
+  },
+  {
+    "src": "https://cdn-1.motorsport.com/images/amp/YWKwn7BY/s1000/arvid-lindblad-racing-bulls-li.webp",
+    "source": "https://www.motorsport.com/f1/news/racing-bulls-drivers-fought-hard-at-spa-then-shared-an-easyjet-flight-home-what-did-they-talk-about/10841113/",
+    "round": "belgium",
+    "people": [
+      "LAW",
+      "LIN"
+    ],
+    "archive": true,
+    "scene": "Arvid Lindblad and Liam Lawson, Racing Bulls",
+    "captionZh": "红牛二队的阿维德·林德布拉德与利亚姆·劳森。",
+    "captionEn": "Racing Bulls team-mates Arvid Lindblad and Liam Lawson.",
+    "stories": [
+      "qatar-lawson-lindblad-apology"
+    ]
+  },
+  {
+    "src": "https://cdn-1.motorsport.com/images/mgl/2Qedx9O2/s1000/charles-leclerc-ferrari-lewis-.jpg",
+    "source": "https://www.motorsport.com/f1/news/fred-vasseur-hits-back-at-ferrari-team-orders-questions-nothing-happened-today/10879345/",
+    "people": [
+      "HAM",
+      "LEC"
+    ],
+    "archive": true,
+    "scene": "Charles Leclerc and Lewis Hamilton, Ferrari",
+    "captionZh": "法拉利车手勒克莱尔和汉密尔顿。",
+    "captionEn": "Ferrari drivers Charles Leclerc and Lewis Hamilton.",
+    "stories": [
+      "qatar-ferrari-hold-position-order"
+    ]
+  },
+  {
+    "asset": "fom-website/2026/Qatar/GettyImages-2307388002.webp",
+    "source": "https://www.formula1.com/en/latest/article/antonelli-clarifies-offer-to-hand-russell-qatar-gp-win-as-he-celebrates-unbelievable-pace.2Ucz4CubLoz1Q6DmN4K9sD",
+    "round": "qatar",
+    "people": [
+      "ANT"
+    ],
+    "frame": "South",
+    "scene": "Andrea Kimi Antonelli driving the Mercedes in the Qatar Grand Prix",
+    "captionZh": "安东内利驾驶梅赛德斯赛车参加卡塔尔站正赛。",
+    "captionEn": "Kimi Antonelli driving his Mercedes in the Qatar Grand Prix.",
+    "stories": [
+      "qatar-wolff-early-mercedes-order"
+    ]
+  },
+  {
     "asset": "trackside-images/2026/F1_Grand_Prix_of_Qatar/2307384297.webp",
     "source": "https://www.formula1.com/en/latest/article/what-the-teams-said-race-day-in-qatar-2026.g6YbgxKkDW7Udph8h1Yti",
     "people": [

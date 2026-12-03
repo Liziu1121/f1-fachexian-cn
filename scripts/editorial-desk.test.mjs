@@ -47,3 +47,20 @@ test('publishes at most five distinct originals per window and retries without r
   assert.equal(Object.keys(archive.articles).length, 6);
   assert.ok(Object.values(archive.articles).every(({ note }) => note.references.length === 2));
 });
+
+test('publishes a reported contract when the official statement confirms the same person and team', () => {
+  const primary = {
+    publisher: 'Motorsport.com', url: 'https://www.motorsport.com/f1/news/alpha-ferrari/',
+    title: 'Alpha extends Ferrari contract', body: 'Alpha has signed a new Ferrari race driver contract for 2027.',
+  };
+  const secondary = {
+    publisher: 'F1', url: 'https://www.formula1.com/en/latest/article/ferrari-alpha',
+    title: 'Ferrari confirms the extension', body: 'Ferrari has extended Alpha’s race driver contract for 2027.',
+  };
+  const article = corroboratedArticle([primary, secondary], rounds, people);
+  assert.equal(article?.code, 'driver-contract');
+  assert.match(article.fullTextZh[0], /2027/);
+  assert.equal(corroboratedArticle([primary, {
+    ...secondary, body: 'Ferrari might extend Alpha’s race driver contract for 2027.',
+  }], rounds, people), null);
+});

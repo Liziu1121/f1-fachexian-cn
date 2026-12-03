@@ -1,26 +1,12 @@
 import { readFile, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fillEdition } from './editorial-desk.mjs';
+import { editorialUrl, fillEdition } from './editorial-desk.mjs';
 import { xmlText } from './feeds.mjs';
 
 const hour = 3600_000;
-const publishers = new Map([
-  ['F1', [['www.formula1.com'], /^\/en\/latest\/article\//]],
-  ['Sky Sports', [['www.skysports.com'], /^\/f1\/news\//]],
-  ['Motorsport.com', [['www.motorsport.com', 'au.motorsport.com'], /^\/f1\/news\//]],
-]);
 const ignored = /\b(?:f1 academy|quiz|betting|schedule and how to watch|buy tickets)\b/i;
 const stop = new Set('the for and that with from this says after what why how was grand prix formula will day get could goes'.split(' '));
 const words = text => new Set((text.toLowerCase().match(/[a-z]{3,}/g) || []).filter(word => !stop.has(word)));
-function publisherUrl(value, source) {
-  const rule = publishers.get(source);
-  if (!rule) return false;
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && rule[0].includes(url.hostname) && rule[1].test(url.pathname);
-  } catch { return false; }
-}
-
 const plain = value => xmlText(String(value || '').replace(/<\/(?:p|li|h[1-6])>|<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
 
 function sourceBody(html, source) {
@@ -43,7 +29,7 @@ export async function readSource(row) {
     url.pathname = url.pathname.replace(/^\/f1\/news\/\d{4,5}\/(?=\d+\/)/, '/f1/news/');
   }
   for (let hop = 0; hop < 3; hop++) {
-    if (!publisherUrl(url, publisher)) return null;
+    if (!editorialUrl(publisher, url)) return null;
     const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(7500) });
     if (response.ok) {
       const body = sourceBody(await response.text(), publisher);
@@ -70,12 +56,11 @@ export async function sourceNews(rows, existingNotes, results, cacheDir, options
     if (error.code !== 'ENOENT') throw error;
     return { articles: {} };
   });
-  const recent = rows.filter(row => publisherUrl(row[7]?.url, row[7]?.source) && !ignored.test(row[2]) &&
+  const recent = rows.filter(row => editorialUrl(row[7]?.source, row[7]?.url) && !ignored.test(row[2]) &&
     Date.parse(row[1]) <= now && Date.parse(row[1]) >= now - 96 * hour);
   const articles = recent.filter(row => row[7].source === 'F1');
   const supported = results.items.filter(row => results.notes[row[0]]?.classification)
     .sort((a, b) => Date.parse(b[1]) - Date.parse(a[1]));
-  const media = recent.filter(row => row[7].source !== 'F1');
   const fetches = new Map();
   function evidence(row) {
     const url = row[7].url;
@@ -115,7 +100,7 @@ export async function sourceNews(rows, existingNotes, results, cacheDir, options
       }
     }
   }
-  const edition = await fillEdition({ archive, media, evidence, now, ...options });
+  const edition = await fillEdition({ archive, media: recent, evidence, now, ...options });
   await writeFile(file + '.tmp', JSON.stringify(archive) + '\n');
   await rename(file + '.tmp', file);
   const entries = Object.values(archive.articles).filter(entry => !entry.item[0].startsWith('original-') &&

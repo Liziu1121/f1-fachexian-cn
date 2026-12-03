@@ -59,6 +59,7 @@ export function patchNews(js, replace) {
     '        article.photoArchived=info.photoArchived;',
     '        article.photoKind=info.photoKind;',
     '        article.photoCaption=info.photoCaption;',
+    '        article.photoCredit=info.photoCredit;',
     '      }',
     '      if (info?.url && article.sourceUrl!==info.url) {',
     '        article.sourceUrl=info.url;',
@@ -135,10 +136,10 @@ export function patchNews(js, replace) {
     const kind=selected?.photoKind||"editorial";
     if(!selected?.image||kind==="portrait") return {kind,markup:"",caption:""};
     const src=selected.image.replace("/c_fit,w_1600/","/c_fit,w_"+width+"/");
+    const credit=selected.photoCredit==="Formula 1"&&!en?"F1 官方":selected.photoCredit||"F1";
     const label=kind==="circuit"?(en?"Official circuit map":"F1 官方赛道图"):
-      selected.photoArchived?(en?"Archive photo · Formula 1":"资料图 · F1 官方"):
-      kind==="editorial"?(en?"On location · Formula 1":"现场图 · F1 官方"):
-      (en?"Illustrative photo · Formula 1":"配图 · F1 官方");
+      (selected.photoArchived?(en?"Archive photo":"资料图"):
+      kind==="illustration"?(en?"Related photo":"相关人物配图"):(en?"Photo":"新闻照片"))+" · "+credit;
     const description=selected.photoCaption?.[en?"en":"zh"]||"";
     const caption=description?description+" · "+label:label;
     const markup='<img src="'+safe(src)+'" alt="'+safe(detail?(description||label):"")+'" width="'+width+
@@ -279,7 +280,8 @@ export function patchNews(js, replace) {
   });\n`;
   edit('      .filter(item=>(item.title||item.titleEn)&&Date.parse(item.stamp)<=now+300000&&',
     '      .filter(item=>hasNewsBody(item)&&(item.title||item.titleEn)&&Date.parse(item.stamp)<=now+300000&&');
-  edit('    const lead=recent.find(item=>item.id===officialNewsLeadId)||', '    const lead=recent.find(item=>item.breaking&&now-Date.parse(item.stamp)<2*3600000)||candidates.find(item=>item.id===officialNewsLeadId)||');
+  edit('    const lead=recent.find(item=>item.id===officialNewsLeadId)||',
+    '    const lead=recent.find(item=>item.breaking&&now-Date.parse(item.stamp)<2*3600000)||recent[0]||');
   edit(`<li><a class="text-link" href="'+route("news",article.id)+'">'+safe(article.title)+'</a></li>`,
     `<li><button type="button" class="paddock-news-button text-link" data-news-entry="'+safe(article.id)+'">'+safe(article.title)+'</button></li>`);
   edit('    return [lead,...candidates.filter(item=>item.id!==lead.id)].slice(0,4);', [

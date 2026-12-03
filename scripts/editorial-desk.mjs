@@ -1,16 +1,27 @@
 import { createHash } from 'node:crypto';
+import { sourceFollowup } from './news-followups.mjs';
 
 export const editorialPublishers = ['Sky Sports', 'Motorsport.com'];
 
+export const sourcePublishers = [...editorialPublishers, 'F1'];
+export const publisherPaths = {
+  'Sky Sports': [['www.skysports.com'], /^\/f1\/news\//],
+  'Motorsport.com': [['www.motorsport.com', 'au.motorsport.com'], /^\/(?:f1|imsa)\/news\//],
+  'F1': [['www.formula1.com'], /^\/en\/latest\/article\//],
+};
+
+export function editorialUrl(name, value) {
+  const rule = publisherPaths[name];
+  if (!rule) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && rule[0].includes(url.hostname) && rule[1].test(url.pathname);
+  } catch { return false; }
+}
+
 export function hasEditorialSources(references) {
-  return editorialPublishers.every(name => references?.some(ref => {
-    if (ref.name !== name) return false;
-    try {
-      const url = new URL(ref.url);
-      const hosts = name === 'Sky Sports' ? ['www.skysports.com'] : ['www.motorsport.com', 'au.motorsport.com'];
-      return url.protocol === 'https:' && hosts.includes(url.hostname) && /^\/f1\/news\//.test(url.pathname);
-    } catch { return false; }
-  }));
+  const names = new Set(references?.filter(ref => editorialUrl(ref.name, ref.url)).map(ref => ref.name));
+  return names.size >= 2 && editorialPublishers.some(name => names.has(name));
 }
 
 const hours = 3600_000;
@@ -49,14 +60,50 @@ const cease = /\b(?:ceasefire|enough of the racing|stop racing each other)\b/;
 const late = /\b(?:closing|final|penultimate) (?:laps?|tour|stages?)\b|\blate hold[- ]position\b/;
 const early = /\b(?:opening|early|first) (?:stint|stages?|laps?)\b/;
 
+const contract = /\b(?:has signed|has re-signed|has extended|signed|re-signed|extended|will remain|will continue)\b/;
+const futureYear = /\b(20\d{2})\b/g;
+
+function rosterAnnouncement(title, lines, catalog, round) {
+  if (!/\b(?:signs?|re-signs?|extends?|renews?|retains?|contract extension|will remain)\b/.test(title) ||
+      /\b(?:could|may|considering|reportedly|rumours?|set to|says he wants)\b/.test(title)) return null;
+  const names = namesIn(title, catalog);
+  if (names.length !== 1) return null;
+  const [[id, person]] = names;
+  const teams = Object.entries(teamNames).filter(([team]) => word(team).test(title));
+  if (teams.length !== 1) return null;
+  const [[team, [teamZh, teamEn]]] = teams;
+  const confirmations = lines.map(entries => entries.slice(0, 8).filter(sentence =>
+    mentions(sentence, person) && word(team).test(sentence) && contract.test(sentence) &&
+    /\b(?:contract|deal|race seat|race driver)\b/.test(sentence) &&
+    !/\b(?:could|might|considering|denied|reserve|test driver|is expected to|has not|did not)\b/.test(sentence)));
+  if (!confirmations.every(entries => entries.length)) return null;
+  const years = confirmations.map(entries => new Set(entries.flatMap(sentence =>
+    [...sentence.matchAll(futureYear)].map(([, year]) => year))));
+  const sharedYears = [...years[0]].filter(year => years[1].has(year));
+  const year = sharedYears.length === 1 ? sharedYears[0] : '';
+  return { ...body('driver-contract', [
+    `${teamZh}确认与${person.zh}签订车手合同`,
+    `${teamZh}与${person.zh}的正式车手合同已确认。${year ? `两家媒体的报道均明确提到 ${year} 赛季。` : ''}`,
+  ], [
+    `${teamEn} confirms race-driver deal with ${person.en}`,
+    `${person.en} has a confirmed race-driver deal with ${teamEn}.${year ? ` Both reports identify the ${year} season in connection with the agreement.` : ''}`,
+  ]), round: round || 'driver-market', subjects: [id] };
+}
+
 export function corroboratedArticle(refs, rounds, catalog) {
-  if (refs.length !== 2 || !hasEditorialSources(refs.map(ref => ({ name: ref.publisher, url: ref.url })))) return null;
-  const [title] = refs.map(ref => plain(ref.title));
+  if (refs.length !== 2 || !editorialPublishers.includes(refs[0].publisher) ||
+      !hasEditorialSources(refs.map(ref => ({ name: ref.publisher, url: ref.url })))) return null;
+  const followup = sourceFollowup(refs, catalog);
+  if (followup) return followup;
+    const [title] = refs.map(ref => plain(ref.title));
   const contexts = refs.map(ref => plain(ref.title + '. ' + ref.body));
   const lines = refs.map(ref => sentences(ref.body));
   const both = pattern => contexts.every(item => pattern.test(item));
   const round = raceName(title, contexts[0], rounds);
-  if (!round || !racePlaces([round, rounds[round]]).some(name => word(plain(name)).test(contexts[1]))) return null;
+  const appointment = rosterAnnouncement(title, lines, catalog, round);
+  if (appointment) return appointment;
+  if (!refs.every(ref => editorialPublishers.includes(ref.publisher)) || !round ||
+      !racePlaces([round, rounds[round]]).some(name => word(plain(name)).test(contexts[1]))) return null;
 
   const [venueZh, venueEn] = rounds[round];
   const eventZh = venueZh + '大奖赛', eventEn = venueEn + ' Grand Prix';
@@ -187,32 +234,32 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
   const published = Object.values(archive.articles).filter(entry => entry.item[7]?.editorial === 'original' && entry.item[7].topicKey);
   let count = published.filter(entry => inWindow(entry.item[1])).length + seeds.filter(row => inWindow(row[1])).length;
   const used = new Set([
-    ...published.flatMap(entry => entry.refs.map(ref => ref.url)),
-    ...seeds.flatMap(row => (row[7].references ?? []).map(ref => ref.url)),
+    ...published.map(entry => entry.refs[0]?.url),
+    ...seeds.map(row => row[7].references?.[0]?.url),
   ]);
-  const recent = media.filter(row => editorialPublishers.includes(row[7].source) && !excluded.test(row[2]) &&
+  const recent = media.filter(row => sourcePublishers.includes(row[7].source) && !excluded.test(row[2]) &&
     Date.parse(row[1]) <= now && now - Date.parse(row[1]) <= 96 * hours);
-  const pool = Object.fromEntries(editorialPublishers.map(name => [name, recent.filter(row => row[7].source === name).slice(0, 24)]));
-  if (count >= 5 || editorialPublishers.some(name => !pool[name].length)) return { window: number, published: count, target: 5 };
+  const pool = Object.fromEntries(sourcePublishers.map(name => [name, recent.filter(row => row[7].source === name).slice(0, name === 'F1' ? 18 : 32)]));
+  if (count >= 5 || editorialPublishers.every(name => !pool[name].length)) return { window: number, published: count, target: 5 };
 
   const sources = {};
-  for (const name of editorialPublishers) {
+  for (const name of sourcePublishers) {
     sources[name] = [];
     for (let start = 0; start < pool[name].length; start += 6) {
       const found = await Promise.all(pool[name].slice(start, start + 6).map(evidence));
       sources[name].push(...found.filter(Boolean));
     }
   }
-  const matches = new Set(published.map(entry => entry.item[7].topicKey));
+  const matches = new Set([...published.map(entry => entry.item[7].topicKey), ...seeds.map(row => row[7].topicKey)]);
   const articles = Object.values(sources).flat().sort((a,b) => Date.parse(b.date) - Date.parse(a.date));
   for (const primary of articles) {
     if (count >= 5) break;
-    if (used.has(primary.url)) continue;
+    if (used.has(primary.url) || !editorialPublishers.includes(primary.publisher)) continue;
     for (const secondary of articles.filter(ref => ref.publisher !== primary.publisher)) {
       const article = corroboratedArticle([primary, secondary], rounds, people);
       if (!article) continue;
       const {code, round, subjects, titleZh, titleEn, fullTextZh, fullTextEn} = article;
-      const topicKey = [new Date(now).getUTCFullYear(), round, code, ...subjects.slice().sort()].join(':');
+      const topicKey = [new Date(primary.date).getUTCFullYear(), round, code, ...subjects.slice().sort()].join(':');
       if (matches.has(topicKey) || seeds.some(row => row[7].round === round &&
           row[7].subjects?.length === subjects.length && subjects.every(code => row[7].subjects.includes(code)) &&
           (row[7].references ?? []).some(ref => ref.url === primary.url || ref.url === secondary.url))) break;

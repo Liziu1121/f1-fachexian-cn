@@ -609,5 +609,170 @@
       "Piastri started 17th. McLaren’s race report confirms that a suspension of racing gave both cars the opportunity to switch to medium tyres. Piastri converted his recovery into third place, a gain of 14 positions on his grid slot.",
       "Norris crossed the line 0.639 seconds behind winner Max Verstappen, with a further 0.890 seconds separating the two McLarens. Both completed all 50 laps and collected the full points available for second and third."
     ]
+  },
+  {
+    "id": "abu-dhabi-lambiase-final-race",
+    "date": "2026-12-03T15:25:57.513Z",
+    "round": "abu-dhabi",
+    "source": "F1 发车线",
+    "subjects": [
+      "VER",
+      "GLA"
+    ],
+    "references": [
+      {
+        "name": "Sky Sports",
+        "url": "https://www.skysports.com/f1/news/13619452/max-verstappen-confirms-abu-dhabi-grand-prix-will-be-final-red-bull-race-for-engineer-gianpiero-lambiase-before-joining-mclaren"
+      },
+      {
+        "name": "Motorsport.com",
+        "url": "https://www.motorsport.com/f1/news/max-verstappen-confirms-final-f1-race-with-gianpiero-lambiase-but-our-friendship-will-remain/10880104/"
+      }
+    ],
+    "titleZh": "维斯塔潘确认将在阿布扎比与比赛工程师兰比亚塞告别",
+    "titleEn": "Verstappen confirms his final race with Lambiase will be in Abu Dhabi",
+    "fullTextZh": [
+      "维斯塔潘在阿布扎比站媒体日确认，亚斯码头将是詹皮耶罗·兰比亚塞最后一次担任他的比赛工程师。兰比亚塞因个人原因缺席了卡塔尔站，将回到赛道参加这场收官战。",
+      "两人的合作始于 2016 年西班牙站。维斯塔潘第一次代表红牛参赛就赢下了那场比赛，此后四次夺得车手总冠军时，兰比亚塞也一直是他的比赛工程师。维斯塔潘说，两人在赛道内外建立的友谊会继续。",
+      "兰比亚塞接下来将加入迈凯伦。Sky Sports 和 Motorsport.com 都报道，红牛与迈凯伦还在商议具体交接日期。Sky Sports 报道，曾在奥斯汀、圣保罗、拉斯维加斯和卡塔尔代班的汤姆·哈特预计接任。"
+    ],
+    "fullTextEn": [
+      "Max Verstappen confirmed in Abu Dhabi that Gianpiero Lambiase will engineer his car for the final time at the season finale. Lambiase missed the Qatar Grand Prix for personal reasons and will return for the race at Yas Marina.",
+      "Their partnership began in Spain in 2016, when Verstappen won on his Red Bull debut. Lambiase went on to engineer him through four drivers’ championship campaigns. Verstappen said their friendship would continue after their work together ends.",
+      "Lambiase is heading to McLaren. Sky Sports and Motorsport.com reported that the two teams are still discussing the date of the move. Sky Sports named Tom Hart, who deputised in Austin, São Paulo, Las Vegas and Qatar, as the expected successor."
+    ],
+    "topicKey": "2026:abu-dhabi:engineer-farewell:GLA:VER"
+  },
+  {
+    "id": "abu-dhabi-ferrari-hamilton-racing-proposal",
+    "date": "2026-12-03T15:25:56.513Z",
+    "round": "abu-dhabi",
+    "source": "F1 发车线",
+    "subjects": [
+      "HAM",
+      "LEC"
+    ],
+    "references": [
+      {
+        "name": "Sky Sports",
+        "url": "https://www.skysports.com/f1/news/13619451/lewis-hamilton-reveals-he-presented-plan-to-ferrari-over-racing-rules-with-charles-leclerc-after-italian-gp-clash"
+      },
+      {
+        "name": "Motorsport.com",
+        "url": "https://www.motorsport.com/f1/news/lewis-hamilton-gave-ferrari-a-plan-on-how-to-manage-his-battles-with-charles-leclerc/10880093/"
+      }
+    ],
+    "titleZh": "汉密尔顿透露蒙扎后已向法拉利提交队内竞争方案",
+    "titleEn": "Hamilton reveals he gave Ferrari a plan for racing Leclerc after Monza",
+    "fullTextZh": [
+      "汉密尔顿在阿布扎比透露，9 月意大利大奖赛发生交锋后，他已经向法拉利提交一份方案，希望明确自己与勒克莱尔在赛道上争夺位置时的边界。",
+      "蒙扎首圈，两人在一号减速弯争位，汉密尔顿驶进砂石区。此后，墨西哥城和拉斯维加斯也有过交锋。卡塔尔站最后几圈，法拉利向车手下达保持位置的指令，处理的是当时两台赛车在赛道上的局面。",
+      "汉密尔顿仍希望保留队友之间的竞争，同时避免影响整个车队的比赛。他表示，沟通方式还有改进空间，希望赛季结束后有时间继续讨论。现有报道只确认他已提出方案，未公布法拉利会采用的具体规则。"
+    ],
+    "fullTextEn": [
+      "Lewis Hamilton said in Abu Dhabi that he had presented Ferrari with a proposal for racing Charles Leclerc after the pair clashed at the Italian Grand Prix in September.",
+      "They fought over track position at the first chicane on the opening lap at Monza, where Hamilton ran through the gravel. Further incidents followed in Mexico City and Las Vegas. At Qatar, Ferrari issued a hold-position order to deal with the situation on track in the closing laps.",
+      "Hamilton wants the drivers to be able to compete while protecting the team’s race. He said communication could improve and hoped to address it after the season. The reports establish that he submitted a proposal. Ferrari’s eventual rules have yet to be announced."
+    ],
+    "topicKey": "2026:abu-dhabi:driver-racing-proposal:HAM:LEC"
+  },
+  {
+    "id": "abu-dhabi-aston-martin-fp1-changes",
+    "date": "2026-12-03T15:25:55.513Z",
+    "round": "abu-dhabi",
+    "source": "F1 发车线",
+    "subjects": [
+      "STR",
+      "ALO",
+      "JCR",
+      "SVA"
+    ],
+    "references": [
+      {
+        "name": "Motorsport.com",
+        "url": "https://www.motorsport.com/f1/news/lance-stroll-set-to-contest-f1-abu-dhabi-gp-despite-recent-injury/10880050/"
+      },
+      {
+        "name": "F1",
+        "url": "https://www.formula1.com/en/latest/article/stroll-confident-that-hell-be-fit-as-aston-martin-run-reserves-in-abu-dhabi-fp1.3ObsIm2uSrERjAEkdaN0NV"
+      }
+    ],
+    "titleZh": "阿斯顿·马丁调整阿布扎比一练阵容，克劳福德和范多恩接手",
+    "titleEn": "Crawford and Vandoorne will drive both Aston Martins in Abu Dhabi FP1",
+    "fullTextZh": [
+      "阿斯顿·马丁将在阿布扎比大奖赛第一次自由练习中同时调整两辆赛车的人选。杰克·克劳福德驾驶费尔南多·阿隆索的赛车，斯托弗尔·范多恩接手兰斯·斯托尔的赛车。",
+      "斯托尔在卡塔尔站因背部不适提前退赛。周四在亚斯码头接受采访时，他说休息数日后感觉有所好转。对他而言，少跑一节练习可以减少背部承受的压力。",
+      "这次调整针对周五一练。斯托尔希望参加本站正赛，但他说背部不适仍可能复发。阿斯顿·马丁准备了替补安排，以便他无法继续参赛时及时换人。"
+    ],
+    "fullTextEn": [
+      "Aston Martin will change both drivers for first practice at the Abu Dhabi Grand Prix. Jak Crawford will take Fernando Alonso’s car and Stoffel Vandoorne will drive Lance Stroll’s car.",
+      "Stroll retired from the Qatar Grand Prix with back discomfort. Speaking at Yas Marina on Thursday, he said a few days of rest had helped. Skipping the opening practice session reduces the strain on his back.",
+      "The driver change applies to Friday’s first practice. Stroll expects to race, although he said the discomfort could return. Aston Martin has reserve drivers available if he cannot continue the weekend."
+    ],
+    "topicKey": "2026:abu-dhabi:practice-replacements:ALO:JCR:STR:SVA"
+  },
+  {
+    "id": "abu-dhabi-cadillac-herta-reserve-2027",
+    "date": "2026-12-03T15:25:54.513Z",
+    "round": "abu-dhabi",
+    "source": "F1 发车线",
+    "subjects": [
+      "CHR"
+    ],
+    "references": [
+      {
+        "name": "Motorsport.com",
+        "url": "https://www.motorsport.com/f1/news/colton-herta-will-not-be-cadillac-reserve-driver-in-f1-2027/10880116/"
+      },
+      {
+        "name": "F1",
+        "url": "https://www.formula1.com/en/latest/article/cadillac-ceo-towriss-gives-update-on-hertas-future-as-he-explains-why-the-team-opted-for-bottas-extension.6e7buM26RfuQSk1VzmqY6b"
+      }
+    ],
+    "titleZh": "凯迪拉克确认赫塔不会担任 2027 年储备车手",
+    "titleEn": "Cadillac confirms Herta will not be its reserve driver in 2027",
+    "fullTextZh": [
+      "凯迪拉克领队马尔钦·布德科夫斯基在阿布扎比确认，科尔顿·赫塔明年不会担任车队的 F1 储备车手。Motorsport.com 报道，赫塔拒绝了这项安排，目前仍在考虑下一步。",
+      "凯迪拉克已经决定让佩雷兹与博塔斯继续搭档。F1 官网此前报道，在确定博塔斯留队后，凯迪拉克仍向赫塔提供了储备席位。赫塔本赛季为车队参加过六次一练，也已获得出战 F1 所需的超级驾照。",
+      "赫塔也未进入凯迪拉克的亚斯码头季后测试名单。布德科夫斯基就此解释，赫塔明年不担任储备车手，车队因此选择了周冠宇和费利佩·德鲁戈维奇参加测试。"
+    ],
+    "fullTextEn": [
+      "Cadillac principal Marcin Budkowski confirmed in Abu Dhabi that Colton Herta will not be the team’s F1 reserve next year. Motorsport.com reported that the driver declined the role and is still assessing his options.",
+      "Cadillac is retaining Sergio Perez and Valtteri Bottas. Formula 1 previously reported that the team offered Herta a reserve role after choosing to keep Bottas. Herta took part in six FP1 sessions for Cadillac this year and qualified for an F1 super licence.",
+      "Herta is also absent from Cadillac’s post-season test line-up at Yas Marina. Budkowski linked that decision to the reserve role. The team has selected Zhou Guanyu and Felipe Drugovich to drive at the test."
+    ],
+    "topicKey": "2026:abu-dhabi:reserve-role-declined:CHR"
+  },
+  {
+    "id": "daytona-verstappen-gt3-debut-2027",
+    "date": "2026-12-03T15:25:53.513Z",
+    "round": "daytona",
+    "source": "F1 发车线",
+    "subjects": [
+      "VER"
+    ],
+    "references": [
+      {
+        "name": "Motorsport.com",
+        "url": "https://www.motorsport.com/imsa/news/max-verstappen-confirms-daytona-24-hours-entry-with-surprise-mercedes-team/10879908/"
+      },
+      {
+        "name": "F1",
+        "url": "https://www.formula1.com/en/latest/article/verstappen-to-race-at-daytona-24-hours-in-2027-aboard-mercedes-gt3.1wEpAl0aqQJ6J6d1y31a7e"
+      }
+    ],
+    "titleZh": "维斯塔潘确认首战戴通纳 24 小时，驾驶 03 号梅赛德斯-AMG GT3",
+    "titleEn": "Verstappen confirms Daytona 24 Hours debut in the No. 03 Mercedes-AMG GT3",
+    "fullTextZh": [
+      "维斯塔潘确认将参加 2027 年戴通纳 24 小时耐力赛。他将与达尼·容卡德利亚和儒勒·古农共驾一辆梅赛德斯-AMG GT3，参赛周末为明年 1 月 28 日至 31 日。",
+      "Motorsport.com 报道，03 号赛车由 Lone Star Racing 负责运营，在 GTD Pro 组别参赛。维斯塔潘此前已与这两位车手合作，并随同一跑车项目参加过纽博格林 24 小时耐力赛。",
+      "这将是维斯塔潘首次参加戴通纳 24 小时正赛。他在 F1 官网报道中提到，自己此前在模拟赛车中跑过戴通纳，这次将与两位队友在真实赛场摸索周末节奏。"
+    ],
+    "fullTextEn": [
+      "Max Verstappen has confirmed he will enter the 2027 Daytona 24 Hours. He will share a Mercedes-AMG GT3 with Dani Juncadella and Jules Gounon on the January 28–31 race weekend.",
+      "Motorsport.com reported that Lone Star Racing will operate the No. 03 car in GTD Pro. Verstappen has raced with both drivers before, including in the sports-car programme that competed in the Nürburgring 24 Hours.",
+      "This will be Verstappen’s first Daytona 24 Hours. In Formula 1’s report he said he had already driven Daytona in sim racing and was looking forward to taking on the real event alongside his teammates."
+    ],
+    "topicKey": "2026:daytona:endurance-entry:VER"
   }
 ]
