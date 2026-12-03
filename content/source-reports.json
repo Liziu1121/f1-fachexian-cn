@@ -682,10 +682,10 @@
     "round": "abu-dhabi",
     "source": "F1 发车线",
     "subjects": [
-      "STR",
-      "ALO",
       "JCR",
-      "SVA"
+      "SVA",
+      "STR",
+      "ALO"
     ],
     "references": [
       {

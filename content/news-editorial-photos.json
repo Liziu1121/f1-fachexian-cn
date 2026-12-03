@@ -32,16 +32,15 @@
     ]
   },
   {
-    "asset": "trackside-images/2026/F1_Grand_Prix_of_Abu_Dhabi___Previews/2308035775.webp",
-    "source": "https://www.formula1.com/en/latest/article/stroll-confident-that-hell-be-fit-as-aston-martin-run-reserves-in-abu-dhabi-fp1.3ObsIm2uSrERjAEkdaN0NV",
-    "round": "abu-dhabi",
+    "src": "https://cdn-1.motorsport.com/images/amp/YN7vVwj6/s1000/jak-crawford-aston-martin-raci.webp",
+    "source": "https://es.motorsport.com/f1/news/aston-martin-cumplio-fia-pero-vuelve-subir-crawford-coche-alonso/10875348/",
     "people": [
-      "STR"
+      "JCR"
     ],
-    "frame": "Centre",
-    "scene": "Lance Stroll in Abu Dhabi during preparations for the Grand Prix",
-    "captionZh": "兰斯·斯托尔在阿布扎比赛前媒体日。",
-    "captionEn": "Lance Stroll during the Abu Dhabi Grand Prix build-up.",
+    "archive": true,
+    "scene": "Jak Crawford, Aston Martin Racing",
+    "captionZh": "阿斯顿·马丁第三车手杰克·克劳福德。",
+    "captionEn": "Aston Martin third driver Jak Crawford.",
     "stories": [
       "abu-dhabi-aston-martin-fp1-changes"
     ]

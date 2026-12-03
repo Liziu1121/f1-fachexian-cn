@@ -45,7 +45,7 @@ export function sourceFollowup([primary, secondary], catalog) {
   if (currentRound && /\bstroll\b/.test(title) && bodyHas(/\bstroll\b/, /\bback (?:injury|pain|issue)\b/,
     /\bqatar\b/, /\bcrawford\b/, /\bvandoorne\b/, /\bfp1\b|\bfirst practice\b/)) {
     const mapping = [lead, support].some(text => /\bcrawford\b[^.!?]{0,110}\balonso\b[^.!?]{0,110}\bvandoorne\b[^.!?]{0,110}\bstroll\b/.test(text));
-    return article('practice-replacements', currentRound, ['STR','ALO','JCR','SVA'], [
+    return article('practice-replacements', currentRound, ['JCR','SVA','STR','ALO'], [
       '阿斯顿·马丁在阿布扎比一练启用两名替补车手',
       '阿斯顿·马丁将在阿布扎比大奖赛第一次练习中派出杰克·克劳福德和斯托弗尔·范多恩，费尔南多·阿隆索与兰斯·斯托尔都将缺席这个场次。',
       mapping && '克劳福德将驾驶阿隆索的赛车，范多恩接手斯托尔的赛车。这份安排针对周五一练。',
