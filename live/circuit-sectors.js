@@ -47,5 +47,12 @@
     </section>`;
   }
 
-  window.F1_CIRCUIT_SECTORS = { render };
+  function officialMap(key, year) {
+    const code = window.F1_CONTENT.circuit[key]?.[3];
+    if (!code || !Number.isInteger(year)) return "";
+    const officialImage = year === 2026 && window.F1_CONTENT_EXTRAS.sectors[key]?.officialImage;
+    return officialImage || `https://media.formula1.com/image/upload/c_fit,h_704/q_auto/v1740000001/common/f1/${year}/track/${year}track${code}detailed.webp`;
+  }
+
+  window.F1_CIRCUIT_SECTORS = { render, officialMap };
 })();

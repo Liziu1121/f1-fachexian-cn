@@ -76,6 +76,8 @@
   let liveSession, livePacket, liveLayout, liveUnavailable, liveFailed;
   let qualifyingProgress;
   let paintedLayout, paintedPacket;
+  let officialMapSelected = false;
+  let failedMapUrl;
   let currentDetails;
   let timelineFilter = 'all';
   let timelineKeys = new Set();
@@ -305,6 +307,12 @@
     byId('liveUpcomingTime').dateTime = new Date(next.startsAt).toISOString();
     setText('liveUpcomingTime', formatDate(next.startsAt, { weekday: 'long', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
     const circuit = sessionCircuit(next)?.[0];
+    const trackLink = byId('liveUpcomingMap');
+    trackLink.hidden = !circuit;
+    if (circuit) {
+      trackLink.href = `#/tracks/${circuit}`;
+      setText(trackLink.id, language('查看赛道图', 'View circuit map'));
+    }
     const weekend = schedule.filter(session => session === next || (next.meeting != null && session.meeting === next.meeting)
       || (circuit && Math.abs(session.startsAt - next.startsAt) < 5 * 86400_000 && sessionCircuit(session)?.[0] === circuit));
     const days = new Map();
@@ -1076,19 +1084,25 @@
     const hasOutline = Boolean(layout?.x?.length);
     const map = byId('liveTrackLayout');
     const course = sessionCircuit(session)?.[0];
-    const code = course && content.circuit[course]?.[3];
     const season = new Date(session.startsAt).getUTCFullYear();
-    const url = !hasOutline && code
-      ? `https://media.formula1.com/image/upload/c_fit,h_704/q_auto/common/f1/${season}/track/${season}track${code}detailed.webp` : '';
-    const frame = byId('liveCircuitFrame');
-    frame.hidden = !hasOutline;
-    byId('liveMapControls').hidden = !hasOutline;
+    const url = window.F1_CIRCUIT_SECTORS.officialMap(course, season);
+    const official = byId('liveOfficialMap');
+    const toggle = byId('liveMapMode');
+    const hasOfficial = Boolean(url && url !== failedMapUrl);
+    const showOfficial = hasOfficial && (!hasOutline || officialMapSelected);
+    const showPositions = hasOutline && !showOfficial;
+    byId('liveCircuitFrame').hidden = !showPositions;
+    byId('liveMapControls').hidden = !showPositions;
+    toggle.hidden = !(hasOutline && hasOfficial);
+    toggle.setAttribute('aria-pressed', String(showOfficial));
+    setText(toggle.id, language('F1 官方图', 'Official F1 map'));
+    official.hidden = !showOfficial;
     if (url && map.getAttribute('src') !== url) {
-      map.hidden = false;
+      official.href = url;
+      const label = language('在新标签页打开 F1 官方高清赛道图', 'Open the full-size official F1 map in a new tab');
+      official.setAttribute('aria-label', label);
+      map.alt = language('F1 官方赛道布局', 'Official F1 circuit layout');
       map.src = url;
-    } else if (!url) {
-      map.hidden = true;
-      map.removeAttribute('src');
     }
     const packet = hasOutline ? livePacket : undefined;
     if (paintedLayout !== layout || paintedPacket !== packet) {
@@ -1098,11 +1112,11 @@
       circuitMap.layout(layout, sectorLengths);
       circuitMap.drawPositions(packet);
     }
-    byId('liveMapSectorKey').hidden = !(hasOutline && window.F1_CONTENT_EXTRAS.sectors?.[course]?.lengths?.length === 3);
+    byId('liveMapSectorKey').hidden = !(showPositions && window.F1_CONTENT_EXTRAS.sectors?.[course]?.lengths?.length === 3);
     const status = byId('liveMapStatus');
     const waitingForPosition = liveUnavailable || (livePacket && !timingLive) ? '位置数据暂未更新' : '等待本场车手位置';
-    const message = !hasOutline && map.hidden ? '等待赛道地图'
-      : isLive && !timingLive ? waitingForPosition : '';
+    const message = !showPositions && !showOfficial ? language('等待赛道地图', 'Waiting for circuit map')
+      : showPositions && isLive && !timingLive ? waitingForPosition : '';
     status.hidden = !message;
     setText(status.id, message);
   }
@@ -1411,6 +1425,7 @@
       if (recording) stopAudio();
       driverFocus = undefined;
       timingChoice = undefined;
+      officialMapSelected = false;
       replayOffset = 0;
       replayPlaying = false;
       failedRecordings.clear();
@@ -1640,9 +1655,13 @@
     updateFullscreen();
     fullscreen.focus({ preventScroll: true });
   });
+  byId('liveMapMode').addEventListener('click', () => {
+    officialMapSelected = !officialMapSelected;
+    draw();
+  });
   byId('liveTrackLayout').addEventListener('error', event => {
-    event.target.hidden = true;
-    byId('liveMapStatus').hidden = false;
+    failedMapUrl = event.target.getAttribute('src');
+    draw();
   });
   function setTimelineFilter(filter) {
     timelineFilter = filter;

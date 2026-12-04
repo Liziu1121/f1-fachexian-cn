@@ -123,8 +123,11 @@ body:has(.live-screen[data-focus]) { overflow: hidden; }
 .live-circuit-frame canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .live-circuit-frame canvas:active { cursor: grabbing; }
 .live-circuit-frame canvas:focus-visible { outline: 2px solid var(--pit-accent); outline-offset: -3px; }
-.live-map-controls { display: flex; gap: 4px; }
-.live-map-controls button { width: 26px; height: 25px; }
+#liveUpcomingMap { display: inline-block; margin-block-end: 10px; }
+.live-map-controls, .live-map-zoom { display: flex; gap: 4px; align-items: center; }
+.live-map-zoom button { width: 26px; height: 25px; }
+.live-official-map { position: absolute; inset: 0; }
+.live-official-map:focus-visible { outline: 2px solid var(--pit-accent); outline-offset: -3px; }
 .live-track-layout { object-fit: contain; padding: 12px; }
 #liveMapStatus { align-self: end; justify-self: center; text-align: center; }
 .live-track-state { font-weight: 720; color: #c9d5df; }

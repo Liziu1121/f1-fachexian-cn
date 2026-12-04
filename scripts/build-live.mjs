@@ -66,6 +66,9 @@ async function installDashboard() {
   const routeSetup = '    selectedFromCalendar=undefined;\n';
   routes = replaceOnce(routes, routeSetup, `${routeSetup}    if (previous==="live" && changed) window.F1_LIVE.hide();\n`, 'app.js');
   routes = replaceOnce(routes, '      case "form":', '      case "live":\n        window.F1_LIVE.show();\n        break;\n      case "form":', 'app.js');
+  routes = replaceOnce(routes,
+    'return photoBase+"c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026track"+content.circuit[k][3]+"detailed.webp";',
+    'return window.F1_CIRCUIT_SECTORS.officialMap(k,2026);', 'app.js');
   const trackLink = '">查看本站场次</a></div></div>\'';
   routes = replaceOnce(routes, trackLink + ';',
     trackLink + ' + window.F1_CIRCUIT_SECTORS.render(k,{diagram:true});', 'app.js');

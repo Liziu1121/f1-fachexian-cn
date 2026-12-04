@@ -29,6 +29,7 @@
             <p class="live-upcoming-session"><span>下一场</span> <strong id="liveUpcomingName"></strong></p>
             <p class="sub live-upcoming-date"><time id="liveUpcomingTime"></time> · <span>北京时间</span></p>
             <p class="live-upcoming-countdown" id="liveCountdown"></p>
+            <a class="text-link" id="liveUpcomingMap" hidden>查看赛道图</a>
             <div class="live-weekend-days" id="liveWeekendDays" aria-label="比赛周末赛程"></div>
           </div>
           <details class="live-history" id="liveHistory">
@@ -90,17 +91,22 @@
             <section class="live-panel live-map" aria-labelledby="liveMapTitle">
               <div class="live-panel-head">
                 <h2 id="liveMapTitle">赛道地图</h2>
-                <div class="live-map-controls" id="liveMapControls" hidden>
-                  <button type="button" data-live-zoom="out" title="缩小" aria-label="缩小">−</button>
-                  <button type="button" data-live-zoom="in" title="放大" aria-label="放大">+</button>
-                  <button type="button" data-live-zoom="reset" title="重置地图" aria-label="重置地图">↺</button>
+                <div class="live-map-controls">
+                  <button type="button" class="live-timing-choice" id="liveMapMode" aria-pressed="false" aria-controls="liveTrackLayout liveCircuitFrame" hidden>F1 官方图</button>
+                  <div class="live-map-zoom" id="liveMapControls" hidden>
+                    <button type="button" data-live-zoom="out" title="缩小" aria-label="缩小">−</button>
+                    <button type="button" data-live-zoom="in" title="放大" aria-label="放大">+</button>
+                    <button type="button" data-live-zoom="reset" title="重置地图" aria-label="重置地图">↺</button>
+                  </div>
                 </div>
               </div>
               <div class="live-map-stage">
                 <div class="live-circuit-frame" id="liveCircuitFrame" hidden>
                   <canvas id="liveCircuit" role="img" tabindex="0" aria-label="赛道地图。点击车标选车手，拖拽移动，滚轮或加减键缩放，按 0 重置。"></canvas>
                 </div>
-                <img id="liveTrackLayout" class="live-track-layout" alt="官方赛道布局" hidden>
+                <a id="liveOfficialMap" class="live-official-map" target="_blank" rel="noopener noreferrer" hidden>
+                  <img id="liveTrackLayout" class="live-track-layout" alt="F1 官方赛道布局">
+                </a>
                 <p class="live-empty sub" id="liveMapStatus" role="status">等待赛道地图</p>
               </div>
               <div class="live-map-sector-key" id="liveMapSectorKey" hidden aria-label="赛道分段">
