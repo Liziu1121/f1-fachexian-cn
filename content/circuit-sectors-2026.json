@@ -80,12 +80,9 @@
     "source": "https://www.fia.com/system/files/decision-document/2026_qatar_grand_prix_-_competition_notes_-_circuit_map_pit_lane_drawing_emergency_exits_map_and_red_zone.pdf"
   },
   "abu-dhabi": {
-    "lengths": [1.233, 2.405, 1.643],
+    "lengths": [1.203, 2.349, 1.729],
     "lines": [[205, 5, "before"], [100, 9, "before"]],
-    "source": "https://www.fia.com/system/files/decision-document/2025_abu_dhabi_grand_prix_-_event_notes_-_circuit_map_pit_lane_drawing_emergency_exits_map_quarantine_zone_and_red_zones.pdf",
-    "sourceYear": 2025,
-    "estimated": true,
-    "geometrySource": "https://api.t1f1.com/api/static/circuits/70/data?year=2025"
+    "source": "https://www.fia.com/system/files/decision-document/2026_abu_dhabi_grand_prix_-_competition_notes_-_circuit_map_pit_lane_drawing_emergency_exits_map_and_red_zone.pdf"
   },
   "netherlands": {
     "lengths": [1.483, 1.452, 1.324],
