@@ -23,14 +23,19 @@ export async function newsPhotoCatalog(site) {
   const block = name => source.match(new RegExp(String.raw`^  ${name}: \{([\s\S]*?)^  \},`, 'm'))?.[1] || '';
   const chinese = new Map([...block('drivers').matchAll(/([A-Z]{3}):"([^"]+)"/g)].map(([, code, zh]) => [code, zh]));
   const people = {
+    FVA: { en: 'Frederic Vasseur', zh: '瓦塞尔', surname: 'vasseur', role: 'team-principal' },
+    TWO: { en: 'Toto Wolff', zh: '沃尔夫', surname: 'wolff', role: 'team-principal' },
     GLA: { en: 'Gianpiero Lambiase', zh: '兰比亚塞', surname: 'lambiase' },
     CHR: { en: 'Colton Herta', zh: '赫塔', surname: 'herta' },
     JCR: { en: 'Jak Crawford', zh: '克劳福德', surname: 'crawford' },
     SVA: { en: 'Stoffel Vandoorne', zh: '范多恩', surname: 'vandoorne' },
   };
-  for (const [, code, slug] of block('rosters').matchAll(/\["([A-Z]{3})","([a-z-]+)","[a-z0-9]+",/g)) {
+  const rosters = block('rosters');
+  const rosterTeams = new Map([...rosters.matchAll(/^\s*"([a-z-]+)":\s*(.+)$/gm)]
+    .flatMap(([, team, row]) => [...row.matchAll(/\["([A-Z]{3})",/g)].map(([, code]) => [code, team.replaceAll('-', ' ')])));
+  for (const [, code, slug] of rosters.matchAll(/\["([A-Z]{3})","([a-z-]+)","[a-z0-9]+",/g)) {
     const en = slug.split('-').map(part => part[0].toUpperCase() + part.slice(1)).join(' ');
-    people[code] = { en, zh: chinese.get(code) || en, surname: slug.split('-').at(-1) };
+    people[code] = { en, zh: chinese.get(code) || en, surname: slug.split('-').at(-1), team: rosterTeams.get(code) };
   }
   const circuits = Object.fromEntries([...block('circuit').matchAll(/^    "([a-z-]+)":\s*\["[^"]+","[^"]+","[^"]+","([a-z0-9]+)"/gm)]
     .map(([, key, asset]) => [key, `${cdn}c_fit,w_1600/q_auto/v1740000001/common/f1/2026/track/2026track${asset}detailed.webp`]));

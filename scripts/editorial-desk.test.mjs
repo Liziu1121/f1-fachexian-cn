@@ -64,3 +64,75 @@ test('publishes a reported contract when the official statement confirms the sam
     ...secondary, body: 'Ferrari might extend Alpha’s race driver contract for 2027.',
   }], rounds, people), null);
 });
+
+test('holds excess originals until the next two-hour boundary', async () => {
+  const cast = Object.fromEntries(Array.from({ length: 11 }, (_, index) => {
+    const name = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel', 'India', 'Juliet', 'Kilo'][index];
+    return [name.toLowerCase(), { en: name, zh: '车手' + index, surname: name }];
+  }));
+  const entries = Object.values(cast).filter(person => person.en !== 'Bravo').flatMap(person => articles(person.en));
+  const rows = entries.map(ref => [null, ref.date, ref.title, null, null, null, null,
+    { source: ref.publisher, url: ref.url }]);
+  const byUrl = new Map(entries.map(ref => [ref.url, ref]));
+  const archive = { articles: {} };
+  const options = { archive, media: rows, rounds, people: cast, evidence: row => byUrl.get(row[7].url), seeds: [], now };
+  const edition = await fillEdition(options);
+  assert.equal(edition.published, 5);
+  assert.equal(edition.preparedNext, 5);
+  const releaseTimes = Object.values(archive.articles).map(entry => entry.item[7].availableAt);
+  assert.equal(releaseTimes.filter(at => at <= edition.nextStartsAt - 1).length, 5);
+  assert.equal(releaseTimes.filter(at => at === edition.nextStartsAt).length, 5);
+  assert.equal((await fillEdition({ ...options, now: edition.nextStartsAt })).published, 5);
+  assert.equal(Object.keys(archive.articles).length, 10);
+});
+
+test('attributes a qualifying pace reaction to a driver of the team that actually expressed it', () => {
+  const roster = {
+    ...people,
+    alpha: { ...people.alpha, team: 'red bull' },
+    charlie: { ...people.charlie, team: 'mclaren' },
+  };
+  const primary = {
+    publisher: 'Motorsport.com', url: 'https://www.motorsport.com/f1/news/qatar-pace',
+    title: 'Red Bull surprised by McLaren pace in Qatar',
+    body: 'Alpha of Red Bull said after FP2 that McLaren surprised him in Qatar. Charlie of McLaren was watching.',
+  };
+  const secondary = {
+    publisher: 'F1', url: 'https://www.formula1.com/en/latest/article/qatar-pace',
+    title: 'McLaren’s pace surprised me in Qatar – Alpha',
+    body: 'Red Bull driver Alpha said after FP2 in Qatar that McLaren surprised him. Charlie of McLaren also spoke.',
+  };
+  assert.deepEqual(corroboratedArticle([primary, secondary], rounds, roster)?.subjects, ['alpha']);
+  assert.equal(corroboratedArticle([primary, { ...secondary, title: 'McLaren’s pace surprised me in Qatar – Charlie' }], rounds, roster), null);
+});
+
+test('keeps the event in the headline when a report discusses an earlier race', () => {
+  const calendar = { ...rounds, canada: ['加拿大', 'Canadian'], 'abu-dhabi': ['阿布扎比', 'Abu Dhabi'] };
+  const primary = {
+    publisher: 'Motorsport.com', url: 'https://www.motorsport.com/f1/news/abu-dhabi-upgrades-after-qatar/',
+    title: 'Mercedes compares upgrades at Abu Dhabi after Qatar',
+    body: 'After the Qatar Grand Prix, Mercedes ran different specifications of its aerodynamic upgrades in Abu Dhabi.',
+  };
+  const secondary = {
+    publisher: 'Sky Sports', url: 'https://www.skysports.com/f1/news/abu-dhabi-upgrades/',
+    title: 'Mercedes upgrades experiment in Abu Dhabi',
+    body: 'Mercedes is comparing different specifications of its aerodynamic upgrades in Abu Dhabi after Qatar.',
+  };
+  assert.equal(corroboratedArticle([primary, secondary], calendar, people)?.round, 'abu-dhabi');
+  assert.equal(corroboratedArticle([primary, { ...secondary, title: 'Mercedes upgrades experiment in Qatar' }], calendar, people), null);
+});
+
+test('will not combine a first-practice report with a second-practice lap deletion', () => {
+  const primary = {
+    publisher: 'Motorsport.com', url: 'https://www.motorsport.com/f1/news/qatar-fp2/',
+    title: 'Qatar FP2 practice report',
+    body: 'Alpha had a time deleted for track limits in FP2. Bravo had a separate issue in Qatar.',
+  };
+  const support = {
+    publisher: 'F1', url: 'https://www.formula1.com/en/latest/article/qatar-fp2',
+    title: 'Alpha reviews his Qatar FP2 running',
+    body: 'Alpha had his best time deleted for track limits in Qatar FP2.',
+  };
+  assert.deepEqual(corroboratedArticle([primary, support], rounds, people)?.subjects, ['alpha']);
+  assert.equal(corroboratedArticle([primary, { ...support, title: 'Alpha reviews his Qatar first practice' }], rounds, people), null);
+});

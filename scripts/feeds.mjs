@@ -105,7 +105,7 @@ async function officialHeadlines(feed) {
     const date = Date.parse(stamp);
     const url = info?.url ?? links.get(id) ?? officialArticleUrl(id);
     const onSite = info?.onSite === true;
-    return (url || onSite) && title && Number.isFinite(date)
+    return (url || onSite) && title && Number.isFinite(date) && !(info?.availableAt > Date.now())
       ? [{ id, title, titleZh: zh?.title, url, date, source: info?.source || 'F1', onSite, search: summary ?? '' }]
       : [];
   });

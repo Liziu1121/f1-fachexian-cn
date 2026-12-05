@@ -1,4 +1,4 @@
-import { readFile, writeFile, rename } from 'node:fs/promises';
+import { readFile, writeFile, rename, appendFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { editorialUrl, fillEdition } from './editorial-desk.mjs';
 import { xmlText } from './feeds.mjs';
@@ -19,7 +19,7 @@ function sourceBody(html, source) {
   }
   const main = html.split(/<footer\b/i)[0].split(/Unlock exclusive F1 content/i)[0];
   return [...main.matchAll(/<p\b[^>]*class="[^"]*typography-module_body[^"]*"[^>]*>([\s\S]*?)<\/p>/g)]
-    .map(([, text]) => plain(text)).filter(text => text.length >= 42).join('\n').slice(0, 5600);
+    .map(([, text]) => plain(text)).filter(text => text.length >= 42).join('\n').slice(0, 16_000);
 }
 
 export async function readSource(row) {
@@ -105,7 +105,9 @@ export async function sourceNews(rows, existingNotes, results, cacheDir, options
   await rename(file + '.tmp', file);
   const entries = Object.values(archive.articles).filter(entry => !entry.item[0].startsWith('original-') &&
     (entry.item[7].editorial !== 'original' || entry.item[7].topicKey));
-  console.log(`Editorial window ${edition.window}: ${edition.published}/${edition.target} verified originals. ${newOfficial} new F1 reports.`);
+  const status = `Editorial window ${edition.window}: ${edition.published}/${edition.target} published, ${edition.preparedNext}/${edition.target} prepared for the next window. ${newOfficial} new F1 reports.`;
+  console.log(status);
+  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, '### 原创新闻\n\n' + status + '\n\n');
   if (edition.published < edition.target) console.warn('::warning::Editorial edition is short of five verified originals.');
   return { edition, items: entries.map(entry => entry.item), notes: Object.fromEntries(entries.map(entry => [entry.item[0], entry.note])) };
 }

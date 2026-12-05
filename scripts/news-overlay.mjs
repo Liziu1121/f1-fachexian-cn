@@ -4,6 +4,7 @@ export function patchNews(js, replace) {
     '  const newsExtras=window.F1_CONTENT_EXTRAS;\n  const newsReports=window.F1_NEWS_REPORTS;');
   edit('  function hasNewsBody(article) {\n    return Boolean(newsReports[article.id]||newsSessions[article.id]||article.body?.length);',
     '  function hasNewsBody(article,en=window.F1_LOCALE.english()) {\n'+
+    '    if (article.availableAt>Date.now()) return false;\n'+
     '    if (/^(?:team-|points-|driver-(?:first|second)-|constructor-|q3-cut-|preview-)/.test(article.id)) return false;\n'+
     '    const note=newsExtras.notes[article.id];\n'+
     '    return Boolean((en?note?.fullTextEn:note?.fullTextZh)?.length||newsReports[article.id]?.length||'+
@@ -26,6 +27,20 @@ export function patchNews(js, replace) {
   const oldMerge = js.match(/  let nextNewsFetch=0;[\s\S]*?(?=    const translated=new Set\(\);)/)?.[0];
   if (!oldMerge) throw new Error('The mirror’s news refresh implementation has changed.');
   const merge = [
+    '  const preparedOriginals=new Map();',
+    '  let releaseTimer;',
+    '  function releasePreparedNews() {',
+    '    clearTimeout(releaseTimer);',
+    '    const now=Date.now(), released=new Set();',
+    '    let next=Infinity;',
+    '    for (const [id,at] of preparedOriginals) {',
+    '      if (at>now) { next=Math.min(next,at); continue; }',
+    '      preparedOriginals.delete(id);',
+    '      released.add(id);',
+    '    }',
+    '    if (Number.isFinite(next)) releaseTimer=setTimeout(releasePreparedNews,next-now);',
+    '    if (released.size) { updateNewsMonths(); redrawChangedNews(released); }',
+    '  }',
     '  function mergeNewsFeed(feed, updateLead=true) {',
     '    const changed=new Set(), waiting=[];',
     '    if (!Array.isArray(feed?.items)) return {changed,waiting};',
@@ -41,6 +56,10 @@ export function patchNews(js, replace) {
     '        changed.add(id);',
     '      }',
     '      if (info?.source) article.source=info.source;',
+    '      if (Number.isFinite(info?.availableAt)) {',
+    '        article.availableAt=info.availableAt;',
+    '        if (article.availableAt>Date.now()) preparedOriginals.set(id,article.availableAt);',
+    '      }',
     '      if (info?.breaking) article.breaking=true;',
     '      if (info?.bodyRevision && newsExtras.notes[id]?.revision===info.bodyRevision &&',
     '          (article.bodyRevision!==info.bodyRevision || article.stamp!==stamp || article.titleEn!==titleEn)) {',
@@ -73,6 +92,7 @@ export function patchNews(js, replace) {
     '      if (!isChineseNewsText(article.title)||(!isChineseNewsText(article.summary)&&article.summaryEn)) waiting.push(article);',
     '    }',
     '    if (changed.size) newsArchive.sort((a,b)=>b.stamp.localeCompare(a.stamp));',
+    '    if (preparedOriginals.size) releasePreparedNews();',
     '    return {changed,waiting,leadChanged};',
     '  }',
     '',
@@ -120,7 +140,7 @@ export function patchNews(js, replace) {
     '  if (canUseServer) {\n'+
     '    const refreshVisibleNews=()=>{if(currentPage==="news"&&!document.hidden) refreshNewsArchive();};\n'+
     '    setInterval(refreshVisibleNews,60000);\n'+
-    '    document.addEventListener("visibilitychange",refreshVisibleNews);\n'+
+    '    document.addEventListener("visibilitychange",()=>{if(!document.hidden){releasePreparedNews();refreshVisibleNews();}});\n'+
     '    window.addEventListener("f1:language",()=>{\n'+
     '      if(currentPage==="news"&&!window.F1_LOCALE.english()){nextNewsFetch=0;refreshVisibleNews();}\n'+
     '    });\n'+

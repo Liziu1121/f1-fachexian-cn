@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { sourceFollowup } from './news-followups.mjs';
+import { weekendCoverage } from './news-weekend-coverage.mjs';
 
 export const editorialPublishers = ['Sky Sports', 'Motorsport.com'];
 
@@ -95,6 +96,8 @@ export function corroboratedArticle(refs, rounds, catalog) {
       !hasEditorialSources(refs.map(ref => ({ name: ref.publisher, url: ref.url })))) return null;
   const followup = sourceFollowup(refs, catalog);
   if (followup) return followup;
+  const weekend = weekendCoverage(refs, rounds, catalog, teamNames);
+  if (weekend) return weekend;
     const [title] = refs.map(ref => plain(ref.title));
   const contexts = refs.map(ref => plain(ref.title + '. ' + ref.body));
   const lines = refs.map(ref => sentences(ref.body));
@@ -229,10 +232,14 @@ export function corroboratedArticle(refs, rounds, catalog) {
 }
 
 export async function fillEdition({ archive, media, evidence, rounds, people, seeds, now }) {
-  const number = Math.floor(now / (2 * hours));
-  const inWindow = stamp => Math.floor(Date.parse(stamp) / (2 * hours)) === number;
+  const interval = 2 * hours;
+  const number = Math.floor(now / interval);
+  const nextStartsAt = (number + 1) * interval;
   const published = Object.values(archive.articles).filter(entry => entry.item[7]?.editorial === 'original' && entry.item[7].topicKey);
-  let count = published.filter(entry => inWindow(entry.item[1])).length + seeds.filter(row => inWindow(row[1])).length;
+  const counts = [number, number + 1].map(window => [...published.map(entry => entry.item), ...seeds]
+    .filter(row => Math.floor(Date.parse(row[1]) / interval) === window).length);
+  const result = () => ({ window: number, published: counts[0], target: 5, preparedNext: counts[1], nextStartsAt });
+  const full = () => counts.every(count => count >= 5);
   const used = new Set([
     ...published.map(entry => entry.refs[0]?.url),
     ...seeds.map(row => row[7].references?.[0]?.url),
@@ -240,7 +247,7 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
   const recent = media.filter(row => sourcePublishers.includes(row[7].source) && !excluded.test(row[2]) &&
     Date.parse(row[1]) <= now && now - Date.parse(row[1]) <= 96 * hours);
   const pool = Object.fromEntries(sourcePublishers.map(name => [name, recent.filter(row => row[7].source === name).slice(0, name === 'F1' ? 18 : 32)]));
-  if (count >= 5 || editorialPublishers.every(name => !pool[name].length)) return { window: number, published: count, target: 5 };
+  if (full() || editorialPublishers.every(name => !pool[name].length)) return result();
 
   const sources = {};
   for (const name of sourcePublishers) {
@@ -253,29 +260,35 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
   const matches = new Set([...published.map(entry => entry.item[7].topicKey), ...seeds.map(row => row[7].topicKey)]);
   const articles = Object.values(sources).flat().sort((a,b) => Date.parse(b.date) - Date.parse(a.date));
   for (const primary of articles) {
-    if (count >= 5) break;
-    if (used.has(primary.url) || !editorialPublishers.includes(primary.publisher)) continue;
-    for (const secondary of articles.filter(ref => ref.publisher !== primary.publisher)) {
-      const article = corroboratedArticle([primary, secondary], rounds, people);
-      if (!article) continue;
-      const {code, round, subjects, titleZh, titleEn, fullTextZh, fullTextEn} = article;
+    if (full()) break;
+    if (used.has(primary.url) || !editorialPublishers.includes(primary.publisher) ||
+        now - Date.parse(primary.date) > 48 * hours) continue;
+    const matchesForSource = articles.filter(ref => ref.publisher !== primary.publisher)
+      .map(secondary => ({ secondary, article: corroboratedArticle([primary, secondary], rounds, people) }))
+      .filter(match => match.article)
+      .sort((a, b) => b.article.fullTextEn.length - a.article.fullTextEn.length ||
+        Number(editorialPublishers.includes(b.secondary.publisher)) - Number(editorialPublishers.includes(a.secondary.publisher)));
+    for (const { article, secondary } of matchesForSource) {
+      const { code, round, subjects, titleZh, titleEn, fullTextZh, fullTextEn } = article;
       const topicKey = [new Date(primary.date).getUTCFullYear(), round, code, ...subjects.slice().sort()].join(':');
       if (matches.has(topicKey) || seeds.some(row => row[7].round === round &&
           row[7].subjects?.length === subjects.length && subjects.every(code => row[7].subjects.includes(code)) &&
-          (row[7].references ?? []).some(ref => ref.url === primary.url || ref.url === secondary.url))) break;
+          (row[7].references ?? []).some(ref => ref.url === primary.url || ref.url === secondary.url))) continue;
+      const slot = counts[0] < 5 ? 0 : 1;
+      const availableAt = slot === 0 ? now : nextStartsAt;
       const id = 'desk-' + hash(topicKey);
       const references = [primary, secondary].map(ref => ({ name: ref.publisher, url: ref.url }));
       archive.articles[id] = {
-        item: [id, new Date(now).toISOString(), titleEn, '', '原创报道', '', {title:titleZh},
-          { source:'F1 发车线', round, subjects, editorial:'original', topicKey }],
-        note: { title:titleZh, fullTextZh, fullTextEn, sources:references.map(ref=>ref.name), references },
-        refs: references.map(ref=>({ publisher:ref.name, url:ref.url })),
+        item: [id, new Date(availableAt).toISOString(), titleEn, '', '原创报道', '', { title: titleZh },
+          { source: 'F1 发车线', round, subjects, editorial: 'original', topicKey, availableAt }],
+        note: { title: titleZh, fullTextZh, fullTextEn, sources: references.map(ref => ref.name), references },
+        refs: references.map(ref => ({ publisher: ref.name, url: ref.url })),
       };
       matches.add(topicKey);
       used.add(primary.url);
-      count++;
+      counts[slot]++;
       break;
     }
   }
-  return { window: number, published: count, target: 5 };
+  return result();
 }

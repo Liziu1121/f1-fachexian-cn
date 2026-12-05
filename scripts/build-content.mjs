@@ -319,8 +319,8 @@ export async function installContent({ root, site, cacheDir, replaceOnce }) {
   const photoEvidence = await editorialPhotos(root, cacheDir, externalNews.items, photoCatalog, storyUrls);
   const feed = { ...externalNews, editorialEdition: desk.edition, items: newsImages(originalItems, notes, media, photoCatalog, photoEvidence),
     leadId: originalItems.find(row => row[7].onSite && row[7].breaking && Date.now() - Date.parse(row[1]) < 2 * 3600_000)?.[0] ??
-      originalItems.find(row => row[7].onSite && !row[0].startsWith('fia-'))?.[0] ??
-      originalItems.find(row => row[7].onSite)?.[0] };
+      originalItems.find(row => row[7].onSite && !(row[7].availableAt > Date.now()) && !row[0].startsWith('fia-'))?.[0] ??
+      originalItems.find(row => row[7].onSite && !(row[7].availableAt > Date.now()))?.[0] };
   for (const row of feed.items.filter(row => row[7].onSite)) {
     const info = row[7];
     if (info.editorial === 'original' && !hasEditorialSources(publishedNotes[row[0]].references)) {
