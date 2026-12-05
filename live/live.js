@@ -1219,6 +1219,7 @@
     idle.hidden = Boolean(session);
     raceData.hidden = !session;
     byId('liveSourceNotes').hidden = !session;
+    byId('liveRadioAlternatives').hidden = !isLive;
 
     if (!session) {
       drawBackup(false);
@@ -1358,6 +1359,7 @@
     const original = byId('liveRecordingLink');
     original.href = link(recording.originalUrl) || recording.url;
     original.hidden = blocked;
+    byId('liveAudioFailure').toggleAttribute('data-unavailable', !blocked);
     setText('liveAudioFailureText', blocked
       ? language('浏览器阻止了播放，请再次点击录音。', 'The browser blocked playback. Click the recording again.')
       : language('这条电台的音源暂不可用。', 'Audio for this radio message is temporarily unavailable.'));

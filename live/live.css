@@ -298,6 +298,9 @@ body:has(.live-screen[data-focus]) { overflow: hidden; }
 }
 .live-audio-failure { margin: 0; border-bottom: 1px solid var(--pit-edge); padding: 7px 9px; font-size: .72rem; }
 .live-audio-failure .text-link { margin-inline-start: 5px; }
+.live-stream:not(:has([data-live-filter="radio"][aria-pressed="true"], #liveAudioFailure[data-unavailable]:not([hidden]))) .live-radio-alternatives { display: none; }
+.live-radio-alternatives { flex: none; border-bottom: 1px solid var(--pit-edge); padding: 6px 9px; font-size: .72rem; }
+.live-radio-alternatives ul { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 3px 0 0; padding: 0; list-style: none; }
 .live-briefing-scroll { max-height: clamp(130px, 29vh, 290px); }
 .live-operations .live-stream { min-height: 0; }
 .live-briefing-scroll h3 { margin: 0; padding: 6px 8px 4px; background: #151f2c; color: var(--pit-muted); font-size: .69rem; }

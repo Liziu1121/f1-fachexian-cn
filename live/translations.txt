@@ -38,6 +38,10 @@ F1 官方赛况报道|Official F1 session coverage
 F1 官方精选电台|Official F1 radio highlights
 Formuradar 实况与电台|Formuradar live timing & radio
 Paddock Live 电台与转写|Paddock Live team radio & transcripts
+去其他播放器听赛中电台|Listen to live team radio on another player
+PITWALL 赛中电台|PITWALL live team radio
+Formula Live Pulse 赛中电台|Formula Live Pulse live team radio
+Formula Dream 手机电台|Formula Dream team radio app
 本场电台与文字转写的入口见底部备注。|The session radio and transcripts are linked in the notes below.
 TELOS 免费实时计时|TELOS free live timing
 实时分段计时|Live sector timing
