@@ -317,11 +317,15 @@ export async function installContent({ root, site, cacheDir, replaceOnce }) {
   const storyUrls = originalItems.filter(row => row[7].onSite).slice(0, 30)
     .flatMap(row => publishedNotes[row[0]].references?.map(ref => ref.url) ?? []);
   const photoEvidence = await editorialPhotos(root, cacheDir, externalNews.items, photoCatalog, storyUrls);
-  const feed = { ...externalNews, editorialEdition: desk.edition, items: newsImages(originalItems, notes, media, photoCatalog, photoEvidence),
-    leadId: originalItems.find(row => row[7].onSite && row[7].breaking && Date.now() - Date.parse(row[1]) < 2 * 3600_000)?.[0] ??
-      originalItems.find(row => row[7].onSite && !(row[7].availableAt > Date.now()) && !row[0].startsWith('fia-'))?.[0] ??
-      originalItems.find(row => row[7].onSite && !(row[7].availableAt > Date.now()))?.[0] };
-  for (const row of feed.items.filter(row => row[7].onSite)) {
+  const images = newsImages(originalItems, notes, media, photoCatalog, photoEvidence);
+  const now = Date.now();
+  const available = row => !(row[7].availableAt > now);
+  const feed = { ...externalNews, editorialEdition: desk.edition,
+    items: images.filter(available), scheduledItems: images.filter(row => !available(row)),
+    leadId: originalItems.find(row => row[7].onSite && row[7].breaking && now - Date.parse(row[1]) < 2 * 3600_000)?.[0] ??
+      originalItems.find(row => row[7].onSite && available(row) && !row[0].startsWith('fia-'))?.[0] ??
+      originalItems.find(row => row[7].onSite && available(row))?.[0] };
+  for (const row of images.filter(row => row[7].onSite)) {
     const info = row[7];
     if (info.editorial === 'original' && !hasEditorialSources(publishedNotes[row[0]].references)) {
       throw new Error(`Missing verifiable Sky Sports or Motorsport.com link for ${row[0]}`);

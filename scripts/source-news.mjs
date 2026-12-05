@@ -22,6 +22,20 @@ function sourceBody(html, source) {
     .map(([, text]) => plain(text)).filter(text => text.length >= 42).join('\n').slice(0, 16_000);
 }
 
+const canonicalPath = value => {
+  const parsed = new URL(value);
+  return parsed.hostname + parsed.pathname.replace(/\/$/, '');
+};
+const articleSlug = value => new URL(value).pathname.split('/').filter(Boolean).at(-2);
+
+export function syndicatedMotorsportLinks(html) {
+  return [...html.matchAll(/<link\b[^>]*>/gi)].flatMap(([link]) => {
+    if (!/\brel=["']alternate["']/i.test(link)) return [];
+    const href = link.match(/\bhref=["']([^"']+)["']/i)?.[1];
+    return editorialUrl('Motorsport.com', href) ? [canonicalPath(href)] : [];
+  });
+}
+
 export async function readSource(row, report = () => {}) {
   const publisher = row[7].source;
   const original = new URL(row[7].url);
@@ -46,9 +60,11 @@ export async function readSource(row, report = () => {}) {
           'User-Agent': 'F1-Fachexian-Newsroom/1.0',
         } });
         if (response.ok) {
-          const body = sourceBody(await response.text(), publisher);
+          const html = await response.text();
+          const body = sourceBody(html, publisher);
           report(body.length >= 330 ? 'verified' : 'empty body');
-          if (body.length >= 330) return { publisher, title: row[2], date: row[1], url: url.href, body };
+          if (body.length >= 330) return { publisher, title: row[2], date: row[1], url: url.href, body,
+            ...(publisher === 'Autosport' ? { motorsportLinks: syndicatedMotorsportLinks(html) } : {}) };
           break;
         }
         const location = response.headers.get('location');
@@ -94,16 +110,39 @@ export async function sourceNews(rows, existingNotes, results, cacheDir, options
   const articles = recent.filter(row => row[7].source === 'F1');
   const supported = results.items.filter(row => results.notes[row[0]]?.classification)
     .sort((a, b) => Date.parse(b[1]) - Date.parse(a[1]));
+  const alternates = recent.filter(row => row[7].source === 'Autosport');
   const fetches = new Map();
   const sourceChecks = new Map();
-  function evidence(row) {
+  function report(source, status) {
+    const counts = sourceChecks.get(source) ?? new Map();
+    counts.set(status, (counts.get(status) ?? 0) + 1);
+    sourceChecks.set(source, counts);
+  }
+  function readOnce(row) {
     const { source, url } = row[7];
-    if (!fetches.has(url)) fetches.set(url, readSource(row, status => {
-      const counts = sourceChecks.get(source) ?? new Map();
-      counts.set(status, (counts.get(status) ?? 0) + 1);
-      sourceChecks.set(source, counts);
-    }));
+    if (!fetches.has(url)) fetches.set(url, readSource(row, status => report(source, status)));
     return fetches.get(url);
+  }
+  async function evidence(row) {
+    const primary = await readOnce(row);
+    if (primary || row[7].source !== 'Motorsport.com') return primary;
+    const url = row[7].url;
+    const title = words(row[2]);
+    const matches = alternates.filter(candidate => {
+      if (Math.abs(Date.parse(row[1]) - Date.parse(candidate[1])) > 36 * hour) return false;
+      if (articleSlug(candidate[7].url) === articleSlug(url)) return true;
+      const other = words(candidate[2]);
+      const shared = [...title].filter(word => other.has(word)).length;
+      return shared >= 4 && shared / Math.min(title.size, other.size) >= .65;
+    }).slice(0, 3);
+    for (const candidate of matches) {
+      const edition = await readOnce(candidate);
+      if (!edition?.motorsportLinks.includes(canonicalPath(url))) continue;
+      report('Motorsport.com', 'verified alternate edition');
+      return { publisher: 'Motorsport.com', url, title: row[2], date: row[1], body: edition.body,
+        syndicatedBody: edition.url };
+    }
+    return null;
   }
   let newOfficial = 0;
   for (const article of articles) {

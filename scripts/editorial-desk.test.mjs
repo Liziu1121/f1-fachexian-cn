@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { corroboratedArticle, fillEdition } from './editorial-desk.mjs';
+import { corroboratedArticle, fillEdition, hasEditorialSources } from './editorial-desk.mjs';
+import { syndicatedMotorsportLinks } from './source-news.mjs';
 
 const rounds = { qatar: ['卡塔尔', 'Qatar'] };
 const people = Object.fromEntries(['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf']
@@ -135,4 +136,15 @@ test('will not combine a first-practice report with a second-practice lap deleti
   };
   assert.deepEqual(corroboratedArticle([primary, support], rounds, people)?.subjects, ['alpha']);
   assert.equal(corroboratedArticle([primary, { ...support, title: 'Alpha reviews his Qatar first practice' }], rounds, people), null);
+});
+
+test('syndication requires an alternate link to the exact Motorsport.com article', () => {
+  const html = '<link rel="canonical" href="https://www.motorsport.com/f1/news/wrong/11/">' +
+    '<link href="https://www.motorsport.com/f1/news/correct/22/" rel="alternate">' +
+    '<link rel="alternate" href="https://example.com/f1/news/wrong/22/">';
+  assert.deepEqual(syndicatedMotorsportLinks(html), ['www.motorsport.com/f1/news/correct/22']);
+  assert.equal(hasEditorialSources([
+    { name: 'Motorsport.com', url: 'https://www.motorsport.com/f1/news/correct/22' },
+    { name: 'Autosport', url: 'https://www.autosport.com/f1/news/same-edition/23' },
+  ]), false);
 });

@@ -8,6 +8,7 @@ export const sourcePublishers = [...editorialPublishers, 'F1'];
 export const publisherPaths = {
   'Sky Sports': [['www.skysports.com'], /^\/f1\/news\//],
   'Motorsport.com': [['www.motorsport.com', 'au.motorsport.com'], /^\/(?:f1|imsa)\/news\//],
+  'Autosport': [['www.autosport.com'], /^\/(?:f1|imsa)\/news\//],
   'F1': [['www.formula1.com'], /^\/en\/latest\/article\//],
 };
 
@@ -21,7 +22,7 @@ export function editorialUrl(name, value) {
 }
 
 export function hasEditorialSources(references) {
-  const names = new Set(references?.filter(ref => editorialUrl(ref.name, ref.url)).map(ref => ref.name));
+  const names = new Set(references?.filter(ref => ref.name !== 'Autosport' && editorialUrl(ref.name, ref.url)).map(ref => ref.name));
   return names.size >= 2 && editorialPublishers.some(name => names.has(name));
 }
 
@@ -277,12 +278,15 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
       const slot = counts[0] < 5 ? 0 : 1;
       const availableAt = slot === 0 ? now : nextStartsAt;
       const id = 'desk-' + hash(topicKey);
-      const references = [primary, secondary].map(ref => ({ name: ref.publisher, url: ref.url }));
+      const references = [primary, secondary].flatMap(ref => [
+        { name: ref.publisher, url: ref.url },
+        ...(ref.syndicatedBody ? [{ name: 'Autosport', url: ref.syndicatedBody }] : []),
+      ]);
       archive.articles[id] = {
         item: [id, new Date(availableAt).toISOString(), titleEn, '', '原创报道', '', { title: titleZh },
           { source: 'F1 发车线', round, subjects, editorial: 'original', topicKey, availableAt }],
         note: { title: titleZh, fullTextZh, fullTextEn, sources: references.map(ref => ref.name), references },
-        refs: references.map(ref => ({ publisher: ref.name, url: ref.url })),
+        refs: [primary, secondary].map(ref => ({ publisher: ref.publisher, url: ref.url })),
       };
       matches.add(topicKey);
       used.add(primary.url);
