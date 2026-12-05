@@ -87,6 +87,24 @@ test('holds excess originals until the next two-hour boundary', async () => {
   assert.equal(Object.keys(archive.articles).length, 10);
 });
 
+test('publishes a new development when an official background source was used in an earlier story', async () => {
+  const [primary, secondary] = articles('Alpha');
+  const earlier = ['earlier', new Date(now - 3 * 3600_000).toISOString(), '', '', '', '', {}, {
+    editorial: 'original', round: 'qatar', subjects: ['alpha', 'bravo'],
+    topicKey: '2026:qatar:practice-contact:alpha:bravo',
+    references: [{ url: 'https://www.motorsport.com/f1/news/an-earlier-report/' }, { url: secondary.url }],
+  }];
+  const archive = { articles: {} };
+  const edition = await fillEdition({
+    archive, rounds, people, seeds: [earlier], now,
+    media: [primary, secondary].map(ref => [null, ref.date, ref.title, null, null, null, null,
+      { source: ref.publisher, url: ref.url }]),
+    evidence: row => [primary, secondary].find(ref => ref.url === row[7].url),
+  });
+  assert.equal(edition.published, 1);
+  assert.equal(Object.values(archive.articles)[0].refs[0].url, primary.url);
+});
+
 test('attributes a qualifying pace reaction to a driver of the team that actually expressed it', () => {
   const roster = {
     ...people,
@@ -147,4 +165,16 @@ test('syndication requires an alternate link to the exact Motorsport.com article
     { name: 'Motorsport.com', url: 'https://www.motorsport.com/f1/news/correct/22' },
     { name: 'Autosport', url: 'https://www.autosport.com/f1/news/same-edition/23' },
   ]), false);
+});
+
+test('checks Yahoo syndication by declared publisher and the actual canonical Motorsport.com link', async () => {
+  const { parseSyndicatedFeed, originalsOfYahooArticle } = await import('./news-syndication.mjs');
+  const item = name => '<item><source>' + name + '</source><dc:publisher>' + name + '</dc:publisher>' +
+    '<title>Practice news</title><link>https://sports.yahoo.com/f1/articles/practice-news-135000000.html</link>' +
+    '<pubDate>Fri, 04 Dec 2026 14:11:22 GMT</pubDate><content:encoded><![CDATA[<p>' +
+    'A published practice statement contains independently checked facts. '.repeat(7) + '</p>]]></content:encoded></item>';
+  assert.equal(parseSyndicatedFeed('<rss><channel>' + item('Other Publisher') + item('Motorsport') + '</channel></rss>').length, 1);
+  assert.deepEqual(originalsOfYahooArticle('<link rel="canonical" href="https://www.motorsport.com/f1/news/practice-news/10880001/">'),
+    ['www.motorsport.com/f1/news/practice-news/10880001'].map(url => 'https://' + url));
+  assert.deepEqual(originalsOfYahooArticle('<link rel="alternate" href="https://www.motorsport.com/f1/news/practice-news/10880001/">'), []);
 });

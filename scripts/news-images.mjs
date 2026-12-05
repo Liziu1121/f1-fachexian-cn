@@ -23,6 +23,7 @@ export async function newsPhotoCatalog(site) {
   const block = name => source.match(new RegExp(String.raw`^  ${name}: \{([\s\S]*?)^  \},`, 'm'))?.[1] || '';
   const chinese = new Map([...block('drivers').matchAll(/([A-Z]{3}):"([^"]+)"/g)].map(([, code, zh]) => [code, zh]));
   const people = {
+    FVE: { en: 'Frederik Vesti', zh: '弗雷德里克·维斯蒂', surname: 'vesti', team: 'mercedes' },
     FVA: { en: 'Frederic Vasseur', zh: '瓦塞尔', surname: 'vasseur', role: 'team-principal' },
     TWO: { en: 'Toto Wolff', zh: '沃尔夫', surname: 'wolff', role: 'team-principal' },
     GLA: { en: 'Gianpiero Lambiase', zh: '兰比亚塞', surname: 'lambiase' },

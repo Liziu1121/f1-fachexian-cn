@@ -3,7 +3,7 @@ const text = value => value.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toL
 const word = value => new RegExp('\\b' + value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b');
 const mentions = (line, person) => word(text(person.surname)).test(line);
 const secondPractice = /\b(?:fp2|second(?: free)? practice|free practice 2|practice two)\b/;
-const firstPractice = /\b(?:fp1|first(?: free)? practice|free practice 1|practice one)\b/;
+const firstPractice = /\b(?:fp1|first(?: free)? practice|free practice 1|practice one|opening practice)\b/;
 const deleted = /\b(?:deleted|deletion)\b/;
 const closeCall = /\b(?:evasive action|avoiding action|near.miss|narrowly|hairy moment|impeding)\b/;
 const limiter = /\b(?:pit.lane speed limiter|pit limiter|pit-limiter)\b/;
@@ -40,8 +40,9 @@ function reportVenue(refs, rounds) {
   return common.length === 1 ? common[0] : null;
 }
 
-export function weekendCoverage(refs, rounds, people, teams) {
-  const [primary] = refs;
+export function weekendCoverage(refs, rounds, people, teams, { limited = false } = {}) {
+  const [primary, secondary] = refs;
+  if (limited && refs.every(ref => ref.limitedEvidence)) return null;
   const title = text(primary.title);
   const dispatches = refs.map(ref => text(ref.title + '. ' + ref.body));
   const shared = (...patterns) => dispatches.every(item => patterns.every(pattern => pattern.test(item)));
@@ -55,6 +56,107 @@ export function weekendCoverage(refs, rounds, people, teams) {
     return subjects.every(person => mentions(context, person)) && signals.every(pattern => pattern.test(context));
   }));
 
+  const titleTeam = Object.entries(teams).filter(([name]) => word(name).test(title))
+    .sort(([a], [b]) => title.search(word(a)) - title.search(word(b)))[0];
+
+  if (key && titleTeam && /\bprototype|\bexperimental|\btest\b/.test(title) &&
+      /\brear wing|\bmacarena/.test(title) && shared(firstPractice, /\bmacarena\b/, /\bwing\b/)) {
+    const [name, [teamZh, teamEn]] = titleTeam;
+    const participant = Object.entries(people).filter(([, person]) => person.team === name && !person.role &&
+      linked([person], /\bmacarena|rear wing\b/));
+    const subjects = participant.length === 1 ? [participant[0][0]] : [];
+    const active = shared(/\b(?:flips?|rotat(?:ing|es)|inverted|flip.flop)\b/);
+    return template('prototype-rear-wing-' + name, key, subjects, [
+      `${teamZh}在${placeZh}一练实测可翻转尾翼原型`,
+      `${placeZh}大奖赛第一次练习中，${teamZh}把外界称作“马卡雷纳”的尾翼带上赛道，采集原型在实车上的表现数据。`,
+      participant.length === 1 && `此项测试由${participant[0][1].zh}执行。两家报道把它放在周五的一练项目中。`,
+      active && '这套设计的区别在于可动翼片切换时会翻转。练习中的测试用来了解它在赛道上的工作情况。',
+    ], [
+      `${teamEn} runs its prototype flip rear wing in ${placeEn} FP1`,
+      `${teamEn} took its so-called Macarena rear wing onto the track in first practice at ${placeEn}, giving the team data from a physical prototype.`,
+      participant.length === 1 && `${participant[0][1].en} took part in the test during the opening session.`,
+      active && 'The concept changes the orientation of a movable flap as the wing switches modes. Practice gave the team a chance to observe it under track conditions.',
+    ]);
+  }
+
+  if (key && firstPractice.test(title) && shared(firstPractice, /\bmedium(?:s| tyres?| compound)\b/) &&
+      shared(/\b(?:without|no|did not use|never used)[^.!?]{0,80}\bsoft\b/)) {
+    const drivers = headlinePeople.filter(([, person]) => !person.role && linked([person], firstPractice) &&
+      refs.every(ref => mentions(text(ref.title), person)));
+    if (drivers.length === 1) {
+      const [[id, driver]] = drivers;
+      return template('fp1-tyre-programme', key, [id], [
+        `${driver.zh}在${placeZh}一练用中性胎完成快圈`,
+        `${driver.zh}在${placeZh}一练使用中性胎完成快圈，没有在这个场次使用软胎。两家报道所述的轮胎选择一致。`,
+        '不同配方的抓地力和升温过程有差异，因此这一圈更适合作为了解车手练习安排的参照。排位赛通常在更低油量和不同赛道状态下举行。',
+      ], [
+        `${driver.en} sets his ${placeEn} FP1 time on the medium tyre`,
+        `${driver.en} set a quick lap on the mediums in the opening practice session at ${placeEn}. Both reports described the run as part of a session in which he did not use the soft compound.`,
+        'Different tyre compounds behave differently as they come up to temperature. The lap is a record of that practice programme; qualifying takes place under a different set of conditions.',
+      ]);
+    }
+  }
+
+  if (titleTeam && /\b(?:struggles?|mystified|mystery|lack of pace|difficulty|difficult)\b/.test(title) &&
+      key && shared(secondPractice, /\bpace|performance\b/, /\boff the pace|struggl\w*|puzzl\w*|missing\b/)) {
+    const [name, [teamZh, teamEn]] = titleTeam;
+    const enough = shared(/\b(?:long run|long.run|high fuel|high.fuel)\b/, /\b(?:low fuel|low.fuel|single lap|one.lap|qualifying)\b/);
+    const afterQatar = shared(/\bqatar\b/, /\b(?:very different|different circuit|last weekend|last race)\b/);
+    if (enough) return template('friday-correlation-' + name, key, [], [
+      `${teamZh}在${placeZh}练习后排查单圈和长距离速度`,
+      `${teamZh}在${placeZh}周五练习后发现，最快单圈和较长距离测试都还有速度需要找回。车队将根据这两类数据继续判断调校方向。`,
+      afterQatar && '此前一站的表现为车队提供了参照。现在的排查重点是车在不同赛道条件下的实际反应。',
+    ], [
+      `${teamEn} investigates short- and long-run pace after ${placeEn} practice`,
+      `${teamEn} left Friday practice at ${placeEn} with pace to find in both short and longer runs. The separate programmes give the team two sets of data to examine before qualifying.`,
+      afterQatar && 'The previous weekend gives the team a reference as it investigates how the car responds to different circuit characteristics.',
+    ]);
+  }
+
+  if (people.TWO && /\bwolff\b/.test(title) && /\bsoftens?\b/.test(title) &&
+      /cadillac/.test(title) && /\b(?:bit harsh|too harsh)\b/.test(dispatches[0]) &&
+      shared(/\bcadillac\b/, /\bownership\b/, /\bwolff\b/) && /\b(?:stability|stable)\b/.test(dispatches[0])) {
+    return template('cadillac-ownership-followup', 'driver-market', ['TWO'], [
+      '沃尔夫缓和对凯迪拉克的措辞，继续强调车队所有权稳定',
+      `${primary.publisher}报道，沃尔夫回顾了此前针对凯迪拉克的发言，承认自己的措辞可能过重。他仍强调，车队应有稳定和可预期的所有权安排。`,
+      `${secondary.publisher}此前报道过他对凯迪拉克所有权的质疑。最新发言说明的是他的立场，两篇报道都没有确认已完成股权交易。`,
+    ], [
+      'Wolff moderates his Cadillac remarks and stresses stable ownership',
+      `${primary.publisher} reported that Wolff acknowledged his earlier wording about Cadillac may have been too harsh. He continued to make the case for stable and predictable ownership of F1 teams.`,
+      `${secondary.publisher} reported on the earlier ownership remarks. The follow-up concerns Wolff’s position; the two reports do not establish that a sale has taken place.`,
+    ]);
+  }
+
+  if (people.LEC && people.HAM && /\bleclerc\b.*\bdiscussion\w*\b/.test(title) &&
+      /\b(?:stay private|remain private|keep\w*.{0,75}inside|not be discussing it in public)\b/.test(dispatches[0]) &&
+      shared(/\bleclerc\b/, /\bhamilton\b/, /\bferrari\b/, /\bplan\b/)) {
+    return template('driver-feedback-internal', 'driver-market', ['LEC'], [
+      '勒克莱尔选择把给法拉利的建议留在队内',
+      `${primary.publisher}报道，在汉密尔顿透露曾向法拉利提交队内竞争方案后，勒克莱尔表示会把自己的建议留在车队内部。`,
+      `${secondary.publisher}报道过汉密尔顿向车队提交方案的经过。勒克莱尔这次回应谈的是公开沟通的范围，具体建议内容仍未公开。`,
+    ], [
+      'Leclerc keeps his Ferrari feedback inside the team',
+      `${primary.publisher} reported that Charles Leclerc would keep his requests to Ferrari private after Lewis Hamilton disclosed his proposal about racing each other.`,
+      `${secondary.publisher} covered Hamilton’s proposal. Leclerc’s response concerns what he shares publicly; his own suggestions were kept inside the team.`,
+    ]);
+  }
+
+  if (people.VER && /\bverstappen\b.*\bchallenge\b.*\bdaytona\b/.test(title) &&
+      /\bspotter\b[^.!?]{0,80}\b(?:radio|callouts)\b/.test(dispatches[0]) &&
+      shared(/\bdaytona\b/, /\bverstappen\b/) && /\bgt3\b/.test(dispatches[1]) &&
+      /\b(?:new to me|debut|first)\b/.test(dispatches[1])) {
+    return template('endurance-spotter-preparation', 'daytona', ['VER'], [
+      '维斯塔潘谈戴通纳首战准备，重点是适应观察员的无线电提示',
+      `${primary.publisher}报道，维斯塔潘谈到参加戴通纳 24 小时耐力赛的准备时，把适应观察员的无线电提醒列为首要挑战。`,
+      `${secondary.publisher}已报道他将驾驶 GT3 赛车参加戴通纳。这次采访补充的是他如何适应新的比赛环境和信息传递方式。`,
+    ], [
+      'Verstappen identifies spotter calls as an adjustment for Daytona',
+      `${primary.publisher} reported that learning to use a spotter’s radio calls was the main adjustment Max Verstappen singled out before his first Daytona 24 Hours.`,
+      `${secondary.publisher} reported his entry in the GT3 race. The follow-up concerns how he prepares for the event and its radio communication.`,
+    ]);
+  }
+
+  if (limited) return null;
   if (hasPracticeContext && headlinePeople.length === 2 && closeCall.test(title) && shared(secondPractice) &&
       linked(headlinePeople.map(([, person]) => person), closeCall)) {
     const instigator = headlinePeople.find(([, person]) => dispatches.every(report =>
@@ -77,8 +179,7 @@ export function weekendCoverage(refs, rounds, people, teams) {
     ]);
   }
 
-  const team = Object.entries(teams).filter(([name]) => word(name).test(title))
-    .sort(([a], [b]) => title.search(word(a)) - title.search(word(b)))[0];
+  const team = titleTeam;
   if (key && team && /spec|compares? upgrades|upgrades experiment|upgrade comparison|lack of pace/.test(title) &&
       shared(versions, aero)) {
     const [name, [teamZh, teamEn]] = team;

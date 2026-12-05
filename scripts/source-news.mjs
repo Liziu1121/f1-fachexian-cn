@@ -1,7 +1,8 @@
 import { readFile, writeFile, rename, appendFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { editorialUrl, fillEdition, hasEditorialSources } from './editorial-desk.mjs';
-import { xmlText } from './feeds.mjs';
+import { publisherHeadlines, xmlText } from './feeds.mjs';
+import { yahooSyndication } from './news-syndication.mjs';
 
 const hour = 3600_000;
 const ignored = /\b(?:f1 academy|quiz|betting|schedule and how to watch|buy tickets)\b/i;
@@ -123,9 +124,23 @@ export async function sourceNews(rows, existingNotes, results, cacheDir, options
     if (!fetches.has(url)) fetches.set(url, readSource(row, status => report(source, status)));
     return fetches.get(url);
   }
+  const yahoo = yahooSyndication(report);
+  let feedEvidence;
+  async function excerptFor(row) {
+    feedEvidence ??= publisherHeadlines().then(items => new Map(items.filter(item => item.source === 'Motorsport.com')
+      .map(item => [canonicalPath(item.url), item])));
+    const item = (await feedEvidence).get(canonicalPath(row[7].url));
+    if (!item?.editorialExcerpt || item.editorialExcerpt.length < 100 ||
+        item.title !== row[2] || item.date !== Date.parse(row[1])) return null;
+    report('Motorsport.com', 'verified publisher feed excerpt');
+    return { publisher: item.source, url: item.url, title: item.title, date: row[1],
+      body: item.editorialExcerpt, limitedEvidence: true };
+  }
   async function evidence(row) {
     const primary = await readOnce(row);
     if (primary || row[7].source !== 'Motorsport.com') return primary;
+    const syndicated = await yahoo(row);
+    if (syndicated) return syndicated;
     const url = row[7].url;
     const title = words(row[2]);
     const matches = alternates.filter(candidate => {
@@ -140,9 +155,9 @@ export async function sourceNews(rows, existingNotes, results, cacheDir, options
       if (!edition?.motorsportLinks.includes(canonicalPath(url))) continue;
       report('Motorsport.com', 'verified alternate edition');
       return { publisher: 'Motorsport.com', url, title: row[2], date: row[1], body: edition.body,
-        syndicatedBody: edition.url };
+        syndicatedBody: edition.url, syndicatedPublisher: 'Autosport' };
     }
-    return null;
+    return excerptFor(row);
   }
   let newOfficial = 0;
   for (const article of articles) {

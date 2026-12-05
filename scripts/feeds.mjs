@@ -52,7 +52,7 @@ export function xmlText(value) {
   );
 }
 
-function tag(xml, name) {
+export function tag(xml, name) {
   return [...xml.matchAll(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${name}>`, 'gi'))]
     .map(match => xmlText(match[1]));
 }
@@ -71,7 +71,12 @@ const rss = publishers.map(([source, feed]) => cache(async () => {
     if (url.protocol !== 'https:' || url.hostname !== feedHost) return [];
     url.search = '';
     const image = item.match(/<(?:media:thumbnail|media:content|enclosure)\b[^>]*\burl=["']([^"']+)["']/i)?.[1] || tag(item, 'image')[0];
-    return [{ title, url: url.href, date, source, image, search: tag(item, 'category').join(' ') }];
+    const description = xmlText((tag(item, 'description')[0] ?? '').replace(/<[^>]+>/g, ' '))
+      .replace(/\.{3}(?:\s*keep reading)?$/i, '').replace(/\s+/g, ' ').trim();
+    // Retain complete statements only, since publisher descriptions can end mid-sentence.
+    const stop = [...description.matchAll(/[.!?](?=\s|$)/g)].at(-1)?.index;
+    const editorialExcerpt = stop == null ? '' : description.slice(0, stop + 1);
+    return [{ title, url: url.href, date, source, image, search: tag(item, 'category').join(' '), editorialExcerpt }];
   });
 }, 120_000));
 

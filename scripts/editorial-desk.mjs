@@ -95,6 +95,7 @@ function rosterAnnouncement(title, lines, catalog, round) {
 export function corroboratedArticle(refs, rounds, catalog) {
   if (refs.length !== 2 || !editorialPublishers.includes(refs[0].publisher) ||
       !hasEditorialSources(refs.map(ref => ({ name: ref.publisher, url: ref.url })))) return null;
+  if (refs.some(ref => ref.limitedEvidence)) return weekendCoverage(refs, rounds, catalog, teamNames, { limited: true });
   const followup = sourceFollowup(refs, catalog);
   if (followup) return followup;
   const weekend = weekendCoverage(refs, rounds, catalog, teamNames);
@@ -247,7 +248,7 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
   ]);
   const recent = media.filter(row => sourcePublishers.includes(row[7].source) && !excluded.test(row[2]) &&
     Date.parse(row[1]) <= now && now - Date.parse(row[1]) <= 96 * hours);
-  const pool = Object.fromEntries(sourcePublishers.map(name => [name, recent.filter(row => row[7].source === name).slice(0, name === 'F1' ? 18 : 32)]));
+  const pool = Object.fromEntries(sourcePublishers.map(name => [name, recent.filter(row => row[7].source === name).slice(0, name === 'F1' ? 40 : 32)]));
   if (full() || editorialPublishers.every(name => !pool[name].length)) return result();
 
   const sources = {};
@@ -274,13 +275,13 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
       const topicKey = [new Date(primary.date).getUTCFullYear(), round, code, ...subjects.slice().sort()].join(':');
       if (matches.has(topicKey) || seeds.some(row => row[7].round === round &&
           row[7].subjects?.length === subjects.length && subjects.every(code => row[7].subjects.includes(code)) &&
-          (row[7].references ?? []).some(ref => ref.url === primary.url || ref.url === secondary.url))) continue;
+          (row[7].references ?? []).some(ref => ref.url === primary.url))) continue;
       const slot = counts[0] < 5 ? 0 : 1;
       const availableAt = slot === 0 ? now : nextStartsAt;
       const id = 'desk-' + hash(topicKey);
       const references = [primary, secondary].flatMap(ref => [
         { name: ref.publisher, url: ref.url },
-        ...(ref.syndicatedBody ? [{ name: 'Autosport', url: ref.syndicatedBody }] : []),
+        ...(ref.syndicatedBody ? [{ name: ref.syndicatedPublisher, url: ref.syndicatedBody }] : []),
       ]);
       archive.articles[id] = {
         item: [id, new Date(availableAt).toISOString(), titleEn, '', '原创报道', '', { title: titleZh },

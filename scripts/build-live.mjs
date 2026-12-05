@@ -10,6 +10,7 @@ import { regulations } from './edition.mjs';
 import { installContent, translateLiveHeadlines } from './build-content.mjs';
 import { mergeArchiveAudio, radioCatalog, sameRadioSession } from './radio-archive.mjs';
 import { championshipTranslations, patchChampionships } from './championships.mjs';
+import { buildStartingGrids, patchStartingGrid } from './starting-grid.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const site = join(root, 'public');
@@ -79,7 +80,7 @@ async function installDashboard() {
   routes = routes.slice(0, ruleStart) + '  function drawRules() { window.F1_REGULATIONS.open(); }\n' + routes.slice(ruleEnd);
   routes = routes.replace('  qs("#ruleFilter").addEventListener("input",()=>drawRules());', '')
     .replace('  qs("#fiaLink").href=content.fia;', '');
-  routes = patchChampionships(routes, replaceOnce);
+  routes = patchStartingGrid(patchChampionships(routes, replaceOnce), replaceOnce);
   const localeAnchor = '比赛周末|Race Weekend\n';
   const labels = replaceOnce(locale, localeAnchor, localeAnchor + translations + championshipTranslations, 'locale.js')
     .replaceAll('规则速查|', '规则查询|');
@@ -205,6 +206,7 @@ async function buildSnapshots(newsFeed) {
 await installDashboard();
 const [newsFeed] = await Promise.all([
   installContent({ root, site, cacheDir, replaceOnce }),
+  buildStartingGrids(site, cacheDir, now),
   regulations(site, cacheDir, new Date(now).getUTCFullYear()),
   installPdfReader(site, cacheDir),
 ]);
