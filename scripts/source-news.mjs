@@ -1,6 +1,6 @@
 import { readFile, writeFile, rename, appendFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { editorialUrl, fillEdition } from './editorial-desk.mjs';
+import { editorialUrl, fillEdition, hasEditorialSources } from './editorial-desk.mjs';
 import { xmlText } from './feeds.mjs';
 
 const hour = 3600_000;
@@ -22,26 +22,46 @@ function sourceBody(html, source) {
     .map(([, text]) => plain(text)).filter(text => text.length >= 42).join('\n').slice(0, 16_000);
 }
 
-export async function readSource(row) {
+export async function readSource(row, report = () => {}) {
   const publisher = row[7].source;
-  let url = new URL(row[7].url);
+  const original = new URL(row[7].url);
+  const candidates = [original.href];
+  const fallback = new URL(original);
   if (publisher === 'Sky Sports') {
-    url.pathname = url.pathname.replace(/^\/f1\/news\/\d{4,5}\/(?=\d+\/)/, '/f1/news/');
+    fallback.pathname = fallback.pathname.replace(/^\/f1\/news\/\d{4,5}\/(?=\d+\/)/, '/f1/news/');
+    candidates.unshift(fallback.href);
+  } else if (publisher === 'Motorsport.com' && original.hostname === 'www.motorsport.com') {
+    fallback.hostname = 'au.motorsport.com';
+    candidates.push(fallback.href);
   }
-  for (let hop = 0; hop < 3; hop++) {
-    if (!editorialUrl(publisher, url)) return null;
-    const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(7500) });
-    if (response.ok) {
-      const body = sourceBody(await response.text(), publisher);
-      return body.length >= 330 ? { publisher, title: row[2], date: row[1], url: url.href, body } : null;
+  const fetched = new Set();
+  for (const candidate of new Set(candidates)) {
+    let url = new URL(candidate);
+    for (let hop = 0; hop < 3; hop++) {
+      if (!editorialUrl(publisher, url) || fetched.has(url.href)) break;
+      fetched.add(url.href);
+      try {
+        const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(6500), headers: {
+          Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'en-GB,en;q=0.9',
+          'User-Agent': 'F1-Fachexian-Newsroom/1.0',
+        } });
+        if (response.ok) {
+          const body = sourceBody(await response.text(), publisher);
+          report(body.length >= 330 ? 'verified' : 'empty body');
+          if (body.length >= 330) return { publisher, title: row[2], date: row[1], url: url.href, body };
+          break;
+        }
+        const location = response.headers.get('location');
+        if (![301, 302, 303, 307, 308].includes(response.status) || !location) {
+          report('HTTP ' + response.status);
+          break;
+        }
+        url = new URL(location, url);
+      } catch (error) {
+        report(error.name || 'network error');
+        break;
+      }
     }
-    if (response.status === 404 && publisher === 'Motorsport.com' && url.hostname === 'www.motorsport.com') {
-      url.hostname = 'au.motorsport.com';
-      continue;
-    }
-    const location = response.headers.get('location');
-    if (![301, 302, 303, 307, 308].includes(response.status) || !location) return null;
-    url = new URL(location, url);
   }
   return null;
 }
@@ -56,15 +76,33 @@ export async function sourceNews(rows, existingNotes, results, cacheDir, options
     if (error.code !== 'ENOENT') throw error;
     return { articles: {} };
   });
+  const staged = await readFile(new URL('../content/editorial-staged.json', import.meta.url), 'utf8')
+    .then(JSON.parse, error => {
+      if (error.code === 'ENOENT') return [];
+      throw error;
+    });
+  for (const entry of staged) {
+    const [id, stamp, , , , , , info] = entry.item;
+    if (!/^desk-[a-f0-9]{20}$/.test(id) || info.editorial !== 'original' ||
+        !info.topicKey || Date.parse(stamp) !== info.availableAt ||
+        !entry.note.fullTextZh?.length || !entry.note.fullTextEn?.length ||
+        !hasEditorialSources(entry.note.references)) throw new Error('Invalid staged original: ' + id);
+    archive.articles[id] ??= entry;
+  }
   const recent = rows.filter(row => editorialUrl(row[7]?.source, row[7]?.url) && !ignored.test(row[2]) &&
     Date.parse(row[1]) <= now && Date.parse(row[1]) >= now - 96 * hour);
   const articles = recent.filter(row => row[7].source === 'F1');
   const supported = results.items.filter(row => results.notes[row[0]]?.classification)
     .sort((a, b) => Date.parse(b[1]) - Date.parse(a[1]));
   const fetches = new Map();
+  const sourceChecks = new Map();
   function evidence(row) {
-    const url = row[7].url;
-    if (!fetches.has(url)) fetches.set(url, readSource(row).catch(() => null));
+    const { source, url } = row[7];
+    if (!fetches.has(url)) fetches.set(url, readSource(row, status => {
+      const counts = sourceChecks.get(source) ?? new Map();
+      counts.set(status, (counts.get(status) ?? 0) + 1);
+      sourceChecks.set(source, counts);
+    }));
     return fetches.get(url);
   }
   let newOfficial = 0;
@@ -107,7 +145,11 @@ export async function sourceNews(rows, existingNotes, results, cacheDir, options
     (entry.item[7].editorial !== 'original' || entry.item[7].topicKey));
   const status = `Editorial window ${edition.window}: ${edition.published}/${edition.target} published, ${edition.preparedNext}/${edition.target} prepared for the next window. ${newOfficial} new F1 reports.`;
   console.log(status);
-  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, '### 原创新闻\n\n' + status + '\n\n');
+  const intake = [...sourceChecks].map(([source, counts]) => source + ' · ' +
+    [...counts].map(([label, count]) => label + ' ' + count).join(', '));
+  for (const check of intake) console.log('Editorial intake: ' + check);
+  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY,
+    '### 原创新闻\n\n' + [status, ...intake].join('\n\n') + '\n\n');
   if (edition.published < edition.target) console.warn('::warning::Editorial edition is short of five verified originals.');
   return { edition, items: entries.map(entry => entry.item), notes: Object.fromEntries(entries.map(entry => [entry.item[0], entry.note])) };
 }

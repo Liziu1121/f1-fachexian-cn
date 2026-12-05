@@ -1,0 +1,352 @@
+[
+  {
+    "item": [
+      "desk-c479fe18f03224194433",
+      "2026-12-05T03:41:41.202Z",
+      "Mercedes compares two upgrade configurations at Abu Dhabi",
+      "",
+      "原创报道",
+      "",
+      {
+        "title": "梅赛德斯在阿布扎比用两种赛车配置比对升级效果"
+      },
+      {
+        "source": "F1 发车线",
+        "round": "abu-dhabi",
+        "subjects": [
+          "RUS",
+          "ANT"
+        ],
+        "editorial": "original",
+        "topicKey": "2026:abu-dhabi:aero-test-mercedes:ANT:RUS",
+        "availableAt": 1796442101202
+      }
+    ],
+    "note": {
+      "title": "梅赛德斯在阿布扎比用两种赛车配置比对升级效果",
+      "fullTextZh": [
+        "梅赛德斯在阿布扎比让两辆赛车采用不同的空气动力学配置。车队用同一条赛道的练习数据分辨各项升级的影响。",
+        "其中一台赛车混用了更新和较早版本的部件，车队可以借此观察两套配置各自的表现。"
+      ],
+      "fullTextEn": [
+        "Mercedes is using two aerodynamic specifications at Abu Dhabi. Running both cars at the same circuit gives the engineers data to separate the effects of the updates.",
+        "One car mixes updated components with older parts, giving the team a comparison of how the two configurations behave."
+      ],
+      "sources": [
+        "Motorsport.com",
+        "Sky Sports"
+      ],
+      "references": [
+        {
+          "name": "Motorsport.com",
+          "url": "https://www.motorsport.com/f1/news/half-a-second-off-mercedes-puzzled-by-lack-of-pace-in-abu-dhabi-after-qatar-dominance/10880537/"
+        },
+        {
+          "name": "Sky Sports",
+          "url": "https://www.skysports.com/f1/news/13619832/george-russell-fears-mercedes-not-in-abu-dhabi-gp-pole-fight-with-mclaren-red-bull-and-left-looking-for-answers-after-practice"
+        }
+      ]
+    },
+    "refs": [
+      {
+        "publisher": "Motorsport.com",
+        "url": "https://www.motorsport.com/f1/news/half-a-second-off-mercedes-puzzled-by-lack-of-pace-in-abu-dhabi-after-qatar-dominance/10880537/"
+      },
+      {
+        "publisher": "Sky Sports",
+        "url": "https://www.skysports.com/f1/news/13619832/george-russell-fears-mercedes-not-in-abu-dhabi-gp-pole-fight-with-mclaren-red-bull-and-left-looking-for-answers-after-practice"
+      }
+    ]
+  },
+  {
+    "item": [
+      "desk-bcedb12a33e4c939685d",
+      "2026-12-05T03:41:41.202Z",
+      "Stroll and Piastri have a near miss in Abu Dhabi FP2",
+      "",
+      "原创报道",
+      "",
+      {
+        "title": "兰斯·斯特罗尔与奥斯卡·皮亚斯特里在阿布扎比二练险些相撞"
+      },
+      {
+        "source": "F1 发车线",
+        "round": "abu-dhabi",
+        "subjects": [
+          "STR",
+          "PIA"
+        ],
+        "editorial": "original",
+        "topicKey": "2026:abu-dhabi:practice-near-miss:PIA:STR",
+        "availableAt": 1796442101202
+      }
+    ],
+    "note": {
+      "title": "兰斯·斯特罗尔与奥斯卡·皮亚斯特里在阿布扎比二练险些相撞",
+      "fullTextZh": [
+        "阿布扎比第二次练习中，兰斯·斯特罗尔与奥斯卡·皮亚斯特里在赛道上险些相撞。",
+        "Motorsport.com报道，事件涉及维修区限速器意外启动。这解释了为什么前车当时突然以很低的速度行驶。",
+        "干事以阻挡为由对兰斯·斯特罗尔作出训诫。裁决针对的是这起二练事件。"
+      ],
+      "fullTextEn": [
+        "Lance Stroll and Oscar Piastri narrowly avoided contact during second practice at Abu Dhabi.",
+        "Motorsport.com linked the incident to accidental activation of the pit-lane speed limiter, explaining the low speed of the car ahead.",
+        "The stewards issued a reprimand to Lance Stroll for impeding during the session."
+      ],
+      "sources": [
+        "Motorsport.com",
+        "Sky Sports"
+      ],
+      "references": [
+        {
+          "name": "Motorsport.com",
+          "url": "https://www.motorsport.com/f1/news/pit-limiter-mishap-caused-lance-strolls-hairy-moment-with-oscar-piastri/10880512/"
+        },
+        {
+          "name": "Sky Sports",
+          "url": "https://www.skysports.com/f1/news/13619831/abu-dhabi-gp-lando-norris-tops-max-verstappen-in-practice-two-as-mclaren-red-bull-battle-for-third-in-constructors-championship-hots-up"
+        }
+      ]
+    },
+    "refs": [
+      {
+        "publisher": "Motorsport.com",
+        "url": "https://www.motorsport.com/f1/news/pit-limiter-mishap-caused-lance-strolls-hairy-moment-with-oscar-piastri/10880512/"
+      },
+      {
+        "publisher": "Sky Sports",
+        "url": "https://www.skysports.com/f1/news/13619831/abu-dhabi-gp-lando-norris-tops-max-verstappen-in-practice-two-as-mclaren-red-bull-battle-for-third-in-constructors-championship-hots-up"
+      }
+    ]
+  },
+  {
+    "item": [
+      "desk-258626e11d388fbfc779",
+      "2026-12-05T03:41:41.202Z",
+      "Isack Hadjar says McLaren’s FP2 pace surprised Red Bull at Abu Dhabi",
+      "",
+      "原创报道",
+      "",
+      {
+        "title": "伊萨克·哈贾尔谈阿布扎比二练，迈凯伦速度超出红牛预期"
+      },
+      {
+        "source": "F1 发车线",
+        "round": "abu-dhabi",
+        "subjects": [
+          "HAD"
+        ],
+        "editorial": "original",
+        "topicKey": "2026:abu-dhabi:practice-pace-reaction-red bull:HAD",
+        "availableAt": 1796442101202
+      }
+    ],
+    "note": {
+      "title": "伊萨克·哈贾尔谈阿布扎比二练，迈凯伦速度超出红牛预期",
+      "fullTextZh": [
+        "伊萨克·哈贾尔在阿布扎比二练后表示，迈凯伦展现出的速度让他感到意外。这是红牛车手对周五练习的判断。",
+        "红牛接下来要看赛车在排位赛条件下的表现。练习赛只提供两支车队在当天测试条件下的参照。"
+      ],
+      "fullTextEn": [
+        "Isack Hadjar said after second practice at Abu Dhabi that McLaren’s speed had surprised him. It was a Red Bull driver’s assessment of Friday’s running.",
+        "The comparison came from practice, with the teams still to see how their cars respond under qualifying conditions."
+      ],
+      "sources": [
+        "Motorsport.com",
+        "F1"
+      ],
+      "references": [
+        {
+          "name": "Motorsport.com",
+          "url": "https://www.motorsport.com/f1/news/we-need-to-find-something-extra-red-bull-surprised-by-mclarens-pace-in-abu-dhabi/10880488/"
+        },
+        {
+          "name": "F1",
+          "url": "https://www.formula1.com/en/latest/article/they-surprised-me-hadjar-wary-of-mclarens-pace-in-abu-dhabi-as-red-bull-eye-p3-finish-in-standings.7Mj3vLDcAb4igz8sGHjG4U"
+        }
+      ]
+    },
+    "refs": [
+      {
+        "publisher": "Motorsport.com",
+        "url": "https://www.motorsport.com/f1/news/we-need-to-find-something-extra-red-bull-surprised-by-mclarens-pace-in-abu-dhabi/10880488/"
+      },
+      {
+        "publisher": "F1",
+        "url": "https://www.formula1.com/en/latest/article/they-surprised-me-hadjar-wary-of-mclarens-pace-in-abu-dhabi-as-red-bull-eye-p3-finish-in-standings.7Mj3vLDcAb4igz8sGHjG4U"
+      }
+    ]
+  },
+  {
+    "item": [
+      "desk-42815a433a7b11239679",
+      "2026-12-05T03:41:41.202Z",
+      "Ferrari responds to Lewis Hamilton’s proposal on racing rules",
+      "",
+      "原创报道",
+      "",
+      {
+        "title": "法拉利回应刘易斯·汉密尔顿的提议，将逐项评估队内规则"
+      },
+      {
+        "source": "F1 发车线",
+        "round": "driver-market",
+        "subjects": [
+          "HAM"
+        ],
+        "editorial": "original",
+        "topicKey": "2026:driver-market:proposal-response-ferrari:HAM",
+        "availableAt": 1796442101202
+      }
+    ],
+    "note": {
+      "title": "法拉利回应刘易斯·汉密尔顿的提议，将逐项评估队内规则",
+      "fullTextZh": [
+        "法拉利回应了刘易斯·汉密尔顿关于队内比赛规则的建议。车队领队表示会听取车手意见，但方案不会被原样采用。",
+        "这份建议是在意大利大奖赛后提出的。现在的讨论涉及未来如何管理队友之间的竞争，车队尚未公布一套新规则。"
+      ],
+      "fullTextEn": [
+        "Ferrari has responded to Lewis Hamilton’s proposal on how its drivers race each other. Its team principal said driver input would be considered without adopting the proposal wholesale.",
+        "The proposal followed the Italian Grand Prix. The discussion is about how the team manages its drivers in future, and the reports do not establish that new rules have been adopted."
+      ],
+      "sources": [
+        "Sky Sports",
+        "Motorsport.com"
+      ],
+      "references": [
+        {
+          "name": "Sky Sports",
+          "url": "https://www.skysports.com/f1/news/13619833/lewis-hamilton-ferrari-boss-fred-vasseur-says-he-will-not-copy-and-paste-seven-time-world-champions-suggestions-for-team-into-action"
+        },
+        {
+          "name": "Motorsport.com",
+          "url": "https://www.motorsport.com/f1/news/why-ferrari-may-not-implement-lewis-hamiltons-rules-of-engagement-plan/10880439/"
+        }
+      ]
+    },
+    "refs": [
+      {
+        "publisher": "Sky Sports",
+        "url": "https://www.skysports.com/f1/news/13619833/lewis-hamilton-ferrari-boss-fred-vasseur-says-he-will-not-copy-and-paste-seven-time-world-champions-suggestions-for-team-into-action"
+      },
+      {
+        "publisher": "Motorsport.com",
+        "url": "https://www.motorsport.com/f1/news/why-ferrari-may-not-implement-lewis-hamiltons-rules-of-engagement-plan/10880439/"
+      }
+    ]
+  },
+  {
+    "item": [
+      "desk-d3407066dc0ab41e8a49",
+      "2026-12-05T03:41:41.202Z",
+      "Oscar Piastri loses a quick lap to track limits in Abu Dhabi FP2",
+      "",
+      "原创报道",
+      "",
+      {
+        "title": "奥斯卡·皮亚斯特里在阿布扎比二练遇到赛道限制，快圈被取消"
+      },
+      {
+        "source": "F1 发车线",
+        "round": "abu-dhabi",
+        "subjects": [
+          "PIA"
+        ],
+        "editorial": "original",
+        "topicKey": "2026:abu-dhabi:practice-deleted-lap:PIA",
+        "availableAt": 1796442101202
+      }
+    ],
+    "note": {
+      "title": "奥斯卡·皮亚斯特里在阿布扎比二练遇到赛道限制，快圈被取消",
+      "fullTextZh": [
+        "奥斯卡·皮亚斯特里在阿布扎比二练的一次快圈因超出赛道限制被取消。练习成绩单因而采用这名车手剩余有效圈中的最快一圈。"
+      ],
+      "fullTextEn": [
+        "Oscar Piastri had a quick lap deleted for exceeding track limits in second practice at Abu Dhabi. The timing sheet instead used the driver’s fastest remaining valid lap."
+      ],
+      "sources": [
+        "Motorsport.com",
+        "F1"
+      ],
+      "references": [
+        {
+          "name": "Motorsport.com",
+          "url": "https://www.motorsport.com/f1/news/f1-abu-dhabi-gp-fp2-report/10880417/"
+        },
+        {
+          "name": "F1",
+          "url": "https://www.formula1.com/en/latest/article/the-potential-is-definitely-there-piastri-encouraged-by-mclarens-pace-in-abu-dhabi-as-norris-tops-fp2.Oubv1npi0w85HAFnzz9rN"
+        }
+      ]
+    },
+    "refs": [
+      {
+        "publisher": "Motorsport.com",
+        "url": "https://www.motorsport.com/f1/news/f1-abu-dhabi-gp-fp2-report/10880417/"
+      },
+      {
+        "publisher": "F1",
+        "url": "https://www.formula1.com/en/latest/article/the-potential-is-definitely-there-piastri-encouraged-by-mclarens-pace-in-abu-dhabi-as-norris-tops-fp2.Oubv1npi0w85HAFnzz9rN"
+      }
+    ]
+  },
+  {
+    "item": [
+      "desk-848d8c2dd8e9ecf0172c",
+      "2026-12-05T04:00:00.000Z",
+      "Toto Wolff discusses how to manage rivalry between teammates",
+      "",
+      "原创报道",
+      "",
+      {
+        "title": "沃尔夫谈队友竞争，车队如何处理两名强势车手的关系"
+      },
+      {
+        "source": "F1 发车线",
+        "round": "driver-market",
+        "subjects": [
+          "TWO"
+        ],
+        "editorial": "original",
+        "topicKey": "2026:driver-market:managing-team-rivalry:TWO",
+        "availableAt": 1796443200000
+      }
+    ],
+    "note": {
+      "title": "沃尔夫谈队友竞争，车队如何处理两名强势车手的关系",
+      "fullTextZh": [
+        "沃尔夫谈到了管理两名争胜车手时面临的问题。他认为车手的好胜心有价值，车队需要在它开始危及比赛结果时及时介入。",
+        "两份报道都提到过往队友竞争的经历。发言谈的是车队如何处理这种关系，现有报道没有宣布新的场上指令。"
+      ],
+      "fullTextEn": [
+        "Toto Wolff discussed the challenge of overseeing two competitive drivers. He argued that ambition can be useful, while intervention becomes necessary when a team’s race is at risk.",
+        "Both reports look back at past teammate rivalries. The comments describe an approach to managing drivers rather than announcing a new instruction for the race."
+      ],
+      "sources": [
+        "Motorsport.com",
+        "F1"
+      ],
+      "references": [
+        {
+          "name": "Motorsport.com",
+          "url": "https://www.motorsport.com/f1/news/drivers-are-all-traumatised-kids-toto-wolffs-theory-on-managing-f1-drivers/10880407/"
+        },
+        {
+          "name": "F1",
+          "url": "https://www.formula1.com/en/latest/article/i-love-ego-if-its-channelled-in-the-right-way-wolff-explains-key-lessons-learned-in-managing-drivers.1Oufo5tQF6MyV1tnsDveFv"
+        }
+      ]
+    },
+    "refs": [
+      {
+        "publisher": "Motorsport.com",
+        "url": "https://www.motorsport.com/f1/news/drivers-are-all-traumatised-kids-toto-wolffs-theory-on-managing-f1-drivers/10880407/"
+      },
+      {
+        "publisher": "F1",
+        "url": "https://www.formula1.com/en/latest/article/i-love-ego-if-its-channelled-in-the-right-way-wolff-explains-key-lessons-learned-in-managing-drivers.1Oufo5tQF6MyV1tnsDveFv"
+      }
+    ]
+  }
+]
