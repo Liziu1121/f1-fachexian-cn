@@ -1,5 +1,74 @@
 [
   {
+    "src": "https://e0.365dm.com/26/12/1600x900/skysports-toto-wolff-mercedes_7422444.jpg",
+    "source": "https://www.skysports.com/f1/news/13619172/mercedes-chief-toto-wolff-accuses-cadillac-owners-of-being-all-talk-no-substance-amid-f1-team-sale-rumours",
+    "people": ["TWO"],
+    "archive": true,
+    "scene": "Mercedes team principal Toto Wolff in the paddock",
+    "captionZh": "梅赛德斯领队托托·沃尔夫。",
+    "captionEn": "Mercedes team principal Toto Wolff.",
+    "stories": ["desk-c772f05ed0238534c834"]
+  },
+  {
+    "asset": "trackside-images/2026/F1_Grand_Prix_of_Abu_Dhabi___Practice/2308225785.webp",
+    "source": "https://www.formula1.com/en/latest/article/i-love-ego-if-its-channelled-in-the-right-way-wolff-explains-key-lessons-learned-in-managing-drivers.1Oufo5tQF6MyV1tnsDveFv",
+    "round": "abu-dhabi",
+    "people": ["TWO"],
+    "frame": "North",
+    "archive": false,
+    "scene": "Toto Wolff speaks in the Abu Dhabi Grand Prix press conference",
+    "captionZh": "托托·沃尔夫在阿布扎比大奖赛发布会上发言。",
+    "captionEn": "Toto Wolff speaking at the Abu Dhabi Grand Prix.",
+    "stories": ["desk-848d8c2dd8e9ecf0172c"]
+  },
+  {
+    "asset": "trackside-images/2026/F1_Grand_Prix_of_Abu_Dhabi___Practice/2308251770.webp",
+    "source": "https://www.formula1.com/en/latest/article/what-the-teams-said-friday-in-abu-dhabi-2026.3EdrjRE3VUBzfMz7XoLzsR",
+    "round": "abu-dhabi",
+    "people": ["RUS"],
+    "team": "mercedes",
+    "car": true,
+    "frame": "South",
+    "scene": "George Russell driving the Mercedes W17 in Abu Dhabi practice",
+    "captionZh": "乔治·拉塞尔驾驶梅赛德斯 W17 参加阿布扎比练习。",
+    "captionEn": "George Russell driving the Mercedes W17 in Abu Dhabi practice.",
+    "stories": ["desk-15994927fddb8f406528"]
+  },
+  {
+    "asset": "trackside-images/2026/F1_Grand_Prix_of_Abu_Dhabi___Practice/2308216648.webp",
+    "source": "https://www.formula1.com/en/latest/article/what-the-teams-said-friday-in-abu-dhabi-2026.3EdrjRE3VUBzfMz7XoLzsR",
+    "round": "abu-dhabi",
+    "people": ["FVE"],
+    "team": "mercedes",
+    "car": true,
+    "frame": "North",
+    "scene": "Frederik Vesti driving the Mercedes W17 in Abu Dhabi first practice",
+    "captionZh": "弗雷德里克·维斯蒂驾驶梅赛德斯 W17 参加阿布扎比一练。",
+    "captionEn": "Frederik Vesti driving the Mercedes W17 in Abu Dhabi FP1.",
+    "stories": ["desk-0fa464a0e834763bb1eb"]
+  },
+  {
+    "src": "https://cdn-1.motorsport.com/images/mgl/YvKBxB16/s1000/pirelli-team.jpg",
+    "source": "https://www.motorsport.com/f1/news/100-wear-in-15-laps-f1s-tyre-challenges-in-qatar-more-extreme-than-pirelli-expected/10878479/",
+    "round": "qatar",
+    "people": [],
+    "credit": "Pirelli",
+    "scene": "Pirelli team inspecting Formula 1 tyres",
+    "captionZh": "倍耐力技术人员检查轮胎。",
+    "captionEn": "A Pirelli technician inspecting a tyre.",
+    "stories": ["qatar-pirelli-friday-wear-saturday"]
+  },
+  {
+    "src": "https://cdn-1.motorsport.com/images/amp/0JXRjkNY/s1000/james-vowles-williams.webp",
+    "source": "https://www.motorsport.com/f1/news/vowles-explains-request-for-review-of-f1-cost-cap/10863259/",
+    "people": ["JVO"],
+    "archive": true,
+    "scene": "Williams team principal James Vowles in the paddock",
+    "captionZh": "威廉姆斯领队詹姆斯·沃尔斯。",
+    "captionEn": "Williams team principal James Vowles.",
+    "stories": ["williams-vowles-explains-2025-cost-cap"]
+  },
+  {
     "src": "https://cdn-1.motorsport.com/images/amp/254qaPJ0/s1000/max-verstappen-red-bull-racing-3.webp",
     "source": "https://www.motorsport.com/f1/news/max-verstappen-confirms-final-f1-race-with-gianpiero-lambiase-but-our-friendship-will-remain/10880104/",
     "round": "abu-dhabi",

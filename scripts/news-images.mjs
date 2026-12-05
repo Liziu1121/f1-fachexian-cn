@@ -26,6 +26,7 @@ export async function newsPhotoCatalog(site) {
     FVE: { en: 'Frederik Vesti', zh: '弗雷德里克·维斯蒂', surname: 'vesti', team: 'mercedes' },
     FVA: { en: 'Frederic Vasseur', zh: '瓦塞尔', surname: 'vasseur', role: 'team-principal' },
     TWO: { en: 'Toto Wolff', zh: '沃尔夫', surname: 'wolff', role: 'team-principal' },
+    JVO: { en: 'James Vowles', zh: '詹姆斯·沃尔斯', surname: 'vowles', role: 'team-principal' },
     GLA: { en: 'Gianpiero Lambiase', zh: '兰比亚塞', surname: 'lambiase' },
     CHR: { en: 'Colton Herta', zh: '赫塔', surname: 'herta' },
     JCR: { en: 'Jak Crawford', zh: '克劳福德', surname: 'crawford' },
@@ -80,14 +81,30 @@ function photo(url, text = '') {
 }
 
 const photoArticle = /^https:\/\/(?:www|au)\.motorsport\.com\/(?:f1|imsa)\/(?:news|galleries)\//i;
-const sceneCaption = /\b(?:driving|speaks|talks|interview|press conference|on the podium|looks on|prepares|walks|arrives|aerial|general view|wide view|grandstands)\b/i;
+const skyArticle = /^https:\/\/www\.skysports\.com\/f1\/news\//i;
+const sceneCaption = /\b(?:driving|speaks|talks|interview|press conference|executive director|team principal|on the podium|looks on|prepares|walks|arrives|aerial|general view|wide view|grandstands)\b/i;
 const wideCaption = /\b(?:aerial|general view|wide view|overview)\b/i;
 const articleUrl = /^https:\/\/www\.formula1\.com\/en\/latest\/article\/[a-z0-9.-]+$/i;
-const attribute = (tag, name) => xmlText(tag.match(new RegExp(`(?:^| )${name}="([^"]*)"`, 'i'))?.[1] || '');
+const attribute = (tag, name) => xmlText(tag.match(new RegExp(`(?:^|\\s)${name}="([^"]*)"`, 'i'))?.[1] || '');
+const photoSource = url => articleUrl.test(url) || photoArticle.test(url) || skyArticle.test(url);
 
 export function imageCaptions(html, url, people) {
   const start = html.search(/<h1\b/i);
   if (start < 0) return [];
+  if (skyArticle.test(url)) {
+    const main = html.slice(start).split(/<footer\b/i)[0];
+    return [...main.matchAll(/<img\b[^>]+>/gi)].flatMap(([tag]) => {
+      if (!attribute(tag, 'class').split(/\s+/).includes('sdc-article-image__item')) return [];
+      const src = attribute(tag, 'src');
+      const caption = attribute(tag, 'alt');
+      const candidate = photo(src, caption);
+      if (candidate?.credit !== 'Sky Sports') return [];
+      const names = Object.entries(people).filter(([, person]) =>
+        words(candidate.assetText, normal(person.en)));
+      if (names.length !== 1 || !words(normal(caption), normal(names[0][1].en))) return [];
+      return [{ src, people: [names[0][0]], scene: caption, source: url }];
+    });
+  }
   if (photoArticle.test(url)) {
     const main = html.slice(start).split(/<section[^>]+(?:related-news|recommended|latest-news)|<footer\b/i)[0];
     return [...main.matchAll(/<img\b[^>]+>/gi)].flatMap(([tag]) => {
@@ -115,7 +132,11 @@ export function imageCaptions(html, url, people) {
     const visualClause = normal(description.split(sceneCaption)[0]);
     const subjects = Object.entries(people).filter(([,person]) => words(visualClause, normal(person.en))).map(([code])=>code);
     const neutral = !subjects.length && wideCaption.test(caption);
-    return subjects.length || neutral ? [{ src, people: subjects, neutral, scene: caption, source: url }] : [];
+    const driver = subjects.length === 1 ? people[subjects[0]] : undefined;
+    const car = driver?.team && /\bdriving\b/i.test(description) &&
+      words(normal(description.split(/\bdriving\b/i)[1]), driver.team);
+    return subjects.length || neutral ? [{ src, people: subjects, neutral, scene: caption, source: url,
+      ...(car ? { car: true, team: driver.team } : {}) }] : [];
   });
 }
 
@@ -126,15 +147,24 @@ export async function editorialPhotos(root, cacheDir, external, catalog, storyUr
     readFile(path, 'utf8').then(JSON.parse).catch(() => ({})),
   ]);
   const unique = new Set(external.map(row => row[7]?.url).filter(url => articleUrl.test(url) && !unwanted.test(normal(url))));
-  for (const url of storyUrls) if (photoArticle.test(url) || articleUrl.test(url)) unique.add(url);
+  for (const url of storyUrls) if (photoSource(url)) unique.add(url);
   const prioritized = [...new Set([...storyUrls.filter(url => unique.has(url)), ...unique])];
-  const next = prioritized.filter(url => !saved[url]?.photos?.length && (!saved[url]?.checked || Date.now() - saved[url].checked > 86400_000)).slice(0, 18);
+  const now = Date.now();
+  const next = prioritized.filter(url => {
+    const entry = saved[url];
+    if (entry?.version !== 2) return true;
+    if (entry.failed) return now - entry.checked > 3600_000;
+    return !entry.photos.length && now - entry.checked > 86400_000;
+  }).slice(0, 18);
   for (let i = 0; i < next.length; i += 5) {
     await Promise.all(next.slice(i, i + 5).map(async url => {
       try {
         const html = await request(url, { signal: AbortSignal.timeout(4500) }).then(response => response.text());
-        saved[url] = { checked: Date.now(), photos: imageCaptions(html, url, catalog.people) };
-      } catch { /* A temporary source outage must leave the existing photos available. */ }
+        const photos = imageCaptions(html, url, catalog.people);
+        saved[url] = { version: 2, checked: Date.now(), photos: photos.length ? photos : saved[url]?.photos ?? [] };
+      } catch {
+        saved[url] = { version: 2, checked: now, failed: true, photos: saved[url]?.photos ?? [] };
+      }
     }));
   }
   if (next.length) await writeFile(path, JSON.stringify(saved) + '\n');
@@ -181,13 +211,19 @@ export function newsImages(rows, notes, media, catalog, editorials) {
     if (!info?.onSite) return row;
     const subjects = storySubjects(row, notes[id], people);
     const references = new Set(notes[id]?.references?.map(ref => ref.url));
+    const team = info.topicKey?.split(':')[2]?.match(/^(?:friday-correlation|prototype-rear-wing)-(.+)$/)?.[1];
     const relevant = pool.filter(candidate => candidate.people?.length &&
       candidate.people.every(code => subjects.includes(code)) &&
       (candidate.stories?.includes(id) || !candidate.credit || references.has(candidate.source)));
     const matching = relevant.filter(candidate => candidate.people.length === subjects.length);
     const partial = relevant.filter(candidate => candidate.people.length === 1);
+    const curated = pool.filter(candidate => candidate.stories?.includes(id) &&
+      (!candidate.people?.length || (candidate.car && team && candidate.team === team)));
+    const vehicles = team ? pool.filter(candidate => candidate.car && candidate.team === team &&
+      candidate.round === info.round && references.has(candidate.source)) : [];
     const neutral = pool.filter(candidate => candidate.neutral && !candidate.people?.length && candidate.round === info.round);
-    const candidates = matching.length ? matching : partial.length ? partial : neutral;
+    const candidates = [matching, partial, ...(!subjects.length ? [curated, vehicles] : []), neutral]
+      .find(candidates => candidates.length) ?? [];
     const map = /circuit guide|track layout|circuit map/i.test(title) ? circuits[info.round] : '';
     if (!candidates.length) return [...row.slice(0, 5), map || '', row[6],
       { ...info, photoReference: true, photoKind: map ? 'circuit' : 'none', photoPeople: [], photoSubjects: subjects }];
@@ -198,14 +234,18 @@ export function newsImages(rows, notes, media, catalog, editorials) {
       (photo.people?.includes(subjects[0]) ? 5 : 0) - 15 * (usage.get(photo.key) || 0);
     const best = candidates.reduce((first, next) => score(next) > score(first) ? next : first);
     usage.set(best.key, (usage.get(best.key) || 0) + 1);
-    const shown = best.people ?? [];
-    const caption = shown.length ? {
-      zh: best.captionZh || shown.map(code => people[code].zh).join('、'),
-      en: best.captionEn || shown.map(code => people[code].en).join(', '),
+    const shown = !subjects.length && best.car ? [] : best.people ?? [];
+    const driver = best.car && best.people?.length === 1 ? people[best.people[0]] : undefined;
+    const caption = shown.length || best.captionEn || best.captionZh || driver ? {
+      zh: best.captionZh || shown.map(code => people[code].zh).join('、') ||
+        (driver ? `${driver.zh}驾驶赛车参加本站练习。` : ''),
+      en: best.captionEn || shown.map(code => people[code].en).join(', ') ||
+        (driver ? `${driver.en} driving in practice at this Grand Prix.` : ''),
     } : undefined;
     return [...row.slice(0, 5), best.url, row[6], { ...info, photoReference: true,
       photoKind: shown.length && shown.length < subjects.length ? 'illustration' : 'editorial',
       photoArchived: best.archive ?? (best.year < year || Boolean(info.round && best.round !== info.round)), photoCaption: caption,
-      photoCredit: best.credit || 'Formula 1', photoPeople: shown, photoSubjects: subjects, photoTeam: best.team }];
+      photoCredit: best.credit || 'Formula 1', photoPeople: shown, photoSubjects: subjects, photoTeam: best.team,
+      photoDriver: best.car ? best.people?.[0] : undefined }];
   });
 }

@@ -33,8 +33,8 @@ jobs:
           path: .live-cache
           key: f1-live-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: f1-live-v1-
-      - name: Verify editorial sourcing and starting grids
-        run: node --test scripts/editorial-desk.test.mjs scripts/starting-grid.test.mjs
+      - name: Verify editorial sourcing, covers and starting grids
+        run: node --test scripts/editorial-desk.test.mjs scripts/news-images.test.mjs scripts/starting-grid.test.mjs
       - name: Prepare the public site and data snapshots
         run: python3 scripts/build-mirror.py
       - name: Add the live centre and refresh news and video

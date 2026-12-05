@@ -330,6 +330,9 @@ export async function installContent({ root, site, cacheDir, replaceOnce }) {
     if (info.editorial === 'original' && !hasEditorialSources(publishedNotes[row[0]].references)) {
       throw new Error(`Missing verifiable Sky Sports or Motorsport.com link for ${row[0]}`);
     }
+    if (info.editorial === 'original' && !row[5] && Date.parse(row[1]) >= desk.edition.nextStartsAt - 4 * 3600_000) {
+      console.warn(`::warning::Recent original has no verified cover photo (${row[0]}).`);
+    }
     if (info.photoPeople?.length && ((info.photoKind !== 'illustration' && info.photoPeople.length !== info.photoSubjects?.length) ||
         !info.photoPeople.every(code => info.photoSubjects.includes(code)))) {
       throw new Error(`Editorial cover subject mismatch for ${row[0]}`);
