@@ -263,15 +263,16 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
   const articles = Object.values(sources).flat().sort((a,b) => Date.parse(b.date) - Date.parse(a.date));
   for (const primary of articles) {
     if (full()) break;
-    if (used.has(primary.url) || !editorialPublishers.includes(primary.publisher) ||
-        now - Date.parse(primary.date) > 48 * hours) continue;
+    if (!editorialPublishers.includes(primary.publisher) || now - Date.parse(primary.date) > 48 * hours) continue;
     const matchesForSource = articles.filter(ref => ref.publisher !== primary.publisher)
       .map(secondary => ({ secondary, article: corroboratedArticle([primary, secondary], rounds, people) }))
       .filter(match => match.article)
       .sort((a, b) => b.article.fullTextEn.length - a.article.fullTextEn.length ||
         Number(editorialPublishers.includes(b.secondary.publisher)) - Number(editorialPublishers.includes(a.secondary.publisher)));
     for (const { article, secondary } of matchesForSource) {
-      const { code, round, subjects, titleZh, titleEn, fullTextZh, fullTextEn } = article;
+      if (full()) break;
+      const { code, round, subjects, titleZh, titleEn, fullTextZh, fullTextEn, sharedSource } = article;
+      if (used.has(primary.url) && !sharedSource) continue;
       const topicKey = [new Date(primary.date).getUTCFullYear(), round, code, ...subjects.slice().sort()].join(':');
       if (matches.has(topicKey) || seeds.some(row => row[7].round === round &&
           row[7].subjects?.length === subjects.length && subjects.every(code => row[7].subjects.includes(code)) &&
@@ -292,7 +293,7 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
       matches.add(topicKey);
       used.add(primary.url);
       counts[slot]++;
-      break;
+      if (!sharedSource) break;
     }
   }
   return result();

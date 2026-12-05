@@ -7,6 +7,10 @@ const firstPractice = /\b(?:fp1|first(?: free)? practice|free practice 1|practic
 const deleted = /\b(?:deleted|deletion)\b/;
 const closeCall = /\b(?:evasive action|avoiding action|near.miss|narrowly|hairy moment|impeding)\b/;
 const limiter = /\b(?:pit.lane speed limiter|pit limiter|pit-limiter)\b/;
+const mediumTyre = /\bmedium(?:s| tyres?| compounds?)\b/;
+const noSoftTyre = /\b(?:without|no|did not use|never used)[^.!?]{0,80}\bsoft\b|\bran the hard and medium compounds\b/;
+const rearSuspension = /\brear suspension\b/;
+const exhaust = /\bexhaust tailpipe\b/;
 const versions = /\b(?:different (?:aerodynamic configurations|specifications|specs)|two different specifications|split.spec|hybrid spec)\b/;
 const aero = /\b(?:aerodynamic|bodywork|sidepods?|floor|rear wing)\b/;
 const template = (code, round, subjects, zh, en) => ({
@@ -55,6 +59,8 @@ export function weekendCoverage(refs, rounds, people, teams, { limited = false }
     const context = sentence + ' ' + (sentences[index + 1] ?? '');
     return subjects.every(person => mentions(context, person)) && signals.every(pattern => pattern.test(context));
   }));
+  const stated = (person, ...signals) => passages.every(sentences => sentences.some(sentence =>
+    mentions(sentence, person) && signals.every(pattern => pattern.test(sentence))));
 
   const titleTeam = Object.entries(teams).filter(([name]) => word(name).test(title))
     .sort(([a], [b]) => title.search(word(a)) - title.search(word(b)))[0];
@@ -79,21 +85,55 @@ export function weekendCoverage(refs, rounds, people, teams, { limited = false }
     ]);
   }
 
-  if (key && firstPractice.test(title) && shared(firstPractice, /\bmedium(?:s| tyres?| compound)\b/) &&
-      shared(/\b(?:without|no|did not use|never used)[^.!?]{0,80}\bsoft\b/)) {
-    const drivers = headlinePeople.filter(([, person]) => !person.role && linked([person], firstPractice) &&
-      refs.every(ref => mentions(text(ref.title), person)));
+  if (key && firstPractice.test(title) && shared(firstPractice)) {
+    const drivers = Object.entries(people).filter(([, person]) => !person.role &&
+      linked([person], mediumTyre, noSoftTyre));
     if (drivers.length === 1) {
       const [[id, driver]] = drivers;
       return template('fp1-tyre-programme', key, [id], [
         `${driver.zh}在${placeZh}一练用中性胎完成快圈`,
         `${driver.zh}在${placeZh}一练使用中性胎完成快圈，没有在这个场次使用软胎。两家报道所述的轮胎选择一致。`,
-        '不同配方的抓地力和升温过程有差异，因此这一圈更适合作为了解车手练习安排的参照。排位赛通常在更低油量和不同赛道状态下举行。',
+        '不同配方的抓地力和升温过程有差异。公开的轮胎选择给出了一个参照，可以据此比较车手在后续场次使用软胎时的表现。',
       ], [
         `${driver.en} sets his ${placeEn} FP1 time on the medium tyre`,
         `${driver.en} set a quick lap on the mediums in the opening practice session at ${placeEn}. Both reports described the run as part of a session in which he did not use the soft compound.`,
         'Different tyre compounds behave differently as they come up to temperature. The lap is a record of that practice programme; qualifying takes place under a different set of conditions.',
       ]);
+    }
+  }
+
+  if (key && secondPractice.test(title) && shared(secondPractice)) {
+    const interrupted = Object.entries(people).filter(([, person]) => !person.role &&
+      stated(person, rearSuspension, /\b(?:sidelined|garage|limited|confined|failure)\b/));
+    if (interrupted.length === 1) {
+      const [[id, driver]] = interrupted;
+      const laps = dispatches[1].match(/\b(?:just|only) (seven|7) laps\b/) && mentions(dispatches[1], driver);
+      return { ...template('fp2-suspension-interruption', key, [id], [
+        `${driver.zh}因后悬架问题中断${placeZh}二练`,
+        `${primary.publisher}及${secondary.publisher}均报道了${driver.zh}二练因后悬架问题受限。赛车留在车库的时间增加，车手能用来收集赛道数据的圈数随之减少。`,
+        laps && `${secondary.publisher}报道，${driver.zh}这一节只完成了七圈。第三次练习将提供赛前补足圈数的机会。`,
+      ], [
+        `Rear suspension problem cuts short ${driver.en}’s ${placeEn} FP2`,
+        `${primary.publisher} and ${secondary.publisher} reported a rear suspension issue that kept ${driver.en} in the garage during second practice. That reduced the time available to gather data on track.`,
+        laps && `${secondary.publisher} put his session total at seven laps. Final practice offers a chance to make up mileage before qualifying.`,
+      ]), sharedSource: true };
+    }
+    const delayed = Object.entries(people).filter(([, person]) => !person.role &&
+      linked([person], /\b(?:delay\w*|garage)\b/) &&
+      passages[0].some((line, index) => mentions(line, person) &&
+        /\b(?:resumed?|resume running|returned? to the track)\b/.test(line + ' ' + (passages[0][index + 1] ?? ''))) &&
+      passages[1].some(line => mentions(line, person) && exhaust.test(line)));
+    if (delayed.length === 1 && /\bplanned (?:test|experiment|programme)/.test(dispatches[1])) {
+      const [[id, driver]] = delayed;
+      return { ...template('fp2-planned-exhaust-test', key, [id], [
+        `${driver.zh}在${placeZh}二练开场更换排气尾管`,
+        `${primary.publisher}报道，${driver.zh}的赛车在二练开场留在车库接受维修区作业，随后驶回赛道。`,
+        `${secondary.publisher}援引车队说明，将这段延迟归因于按计划更换排气尾管。车队利用练习比较不同设置的表现。`,
+      ], [
+        `${driver.en} starts ${placeEn} FP2 with a planned exhaust change`,
+        `${primary.publisher} reported that ${driver.en} spent the opening part of second practice in the garage while the team worked on the car. He then returned to the track.`,
+        `${secondary.publisher} reported that the team attributed the delay to a planned exhaust tailpipe change. The practice programme gave the team a chance to collect data across different settings.`,
+      ]), sharedSource: true };
     }
   }
 

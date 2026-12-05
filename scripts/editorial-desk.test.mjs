@@ -156,6 +156,26 @@ test('will not combine a first-practice report with a second-practice lap deleti
   assert.equal(corroboratedArticle([primary, { ...support, title: 'Alpha reviews his Qatar first practice' }], rounds, people), null);
 });
 
+test('distinguishes two corroborated technical events in the same practice report', async () => {
+  const [media] = articles('Alpha');
+  const primary = { ...media, title: 'Qatar FP2 practice report',
+    body: 'Alpha was delayed in the garage while work was completed on the rear of the car. He then returned to the track. Bravo was sidelined by a rear suspension issue.' };
+  const tailpipe = { publisher: 'F1', url: 'https://www.formula1.com/en/latest/article/alpha-tailpipe', date,
+    title: 'Alpha reviews his Qatar FP2', body: 'Alpha was delayed by an exhaust tailpipe change. The team confirmed this was a planned experiment.' };
+  const suspension = { ...tailpipe, url: 'https://www.formula1.com/en/latest/article/bravo-suspension',
+    title: 'Bravo on his Qatar FP2', body: 'A rear suspension issue confined Bravo to the garage. Bravo finished with just seven laps.' };
+  const archive = { articles: {} };
+  const reports = [primary, tailpipe, suspension];
+  const options = {
+    archive, rounds, people, seeds: [], now,
+    media: reports.map(ref => [null, ref.date, ref.title, null, null, null, null, { source: ref.publisher, url: ref.url }]),
+    evidence: row => reports.find(ref => ref.url === row[7].url),
+  };
+  assert.equal((await fillEdition(options)).published, 2);
+  assert.deepEqual(Object.values(archive.articles).map(entry => entry.item[7].subjects[0]).sort(), ['alpha', 'bravo']);
+  assert.equal((await fillEdition(options)).published, 2);
+});
+
 test('syndication requires an alternate link to the exact Motorsport.com article', () => {
   const html = '<link rel="canonical" href="https://www.motorsport.com/f1/news/wrong/11/">' +
     '<link href="https://www.motorsport.com/f1/news/correct/22/" rel="alternate">' +
