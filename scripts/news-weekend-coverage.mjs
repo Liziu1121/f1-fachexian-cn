@@ -20,7 +20,7 @@ const template = (code, round, subjects, zh, en) => ({
 
 const venueAliases = { 'abu-dhabi': ['yas marina'], qatar: ['lusail', 'losail'], 'great-britain': ['silverstone'] };
 
-function reportVenue(refs, rounds) {
+export function reportVenue(refs, rounds) {
   const locales = Object.entries(rounds).map(([key, labels]) => {
     const place = key.replaceAll('-', ' ');
     const name = text(labels[1]);

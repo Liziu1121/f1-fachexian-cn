@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { sourceFollowup } from './news-followups.mjs';
 import { weekendCoverage } from './news-weekend-coverage.mjs';
+import { raceFollowup } from './news-race-followups.mjs';
 
 export const editorialPublishers = ['Sky Sports', 'Motorsport.com'];
 
@@ -95,6 +96,8 @@ function rosterAnnouncement(title, lines, catalog, round) {
 export function corroboratedArticle(refs, rounds, catalog) {
   if (refs.length !== 2 || !editorialPublishers.includes(refs[0].publisher) ||
       !hasEditorialSources(refs.map(ref => ({ name: ref.publisher, url: ref.url })))) return null;
+  const race = raceFollowup(refs, rounds, catalog);
+  if (race) return race;
   if (refs.some(ref => ref.limitedEvidence)) return weekendCoverage(refs, rounds, catalog, teamNames, { limited: true });
   const followup = sourceFollowup(refs, catalog);
   if (followup) return followup;

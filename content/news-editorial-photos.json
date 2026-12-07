@@ -1,5 +1,39 @@
 [
   {
+    "asset": "fom-website/2026/Aston%20Martin/GettyImages-2301669402.webp",
+    "source": "https://www.formula1.com/en/latest/article/krack-confirms-departure-from-aston-martin-ahead-of-2027.5rqSfD73TUARjk6nlUFepT",
+    "round": "united-states",
+    "people": ["MKR"],
+    "frame": "North",
+    "archive": true,
+    "scene": "Mike Krack, Chief Trackside Officer of Aston Martin, at the United States Grand Prix",
+    "captionZh": "迈克·克拉克在美国大奖赛现场。",
+    "captionEn": "Mike Krack at the United States Grand Prix.",
+    "stories": ["desk-a28898a394e6d93324d0"]
+  },
+  {
+    "src": "https://cdn-1.motorsport.com/images/amp/6gplLMm0/s1000/oracle-red-bull-racing-team-ra.webp",
+    "source": "https://www.motorsport.com/f1/news/mclaren-details-gianpiero-lambiases-future-f1-role-and-agreement-with-red-bull/10880922/",
+    "people": ["GLA"],
+    "archive": true,
+    "scene": "Gianpiero Lambiase walks in the paddock",
+    "captionZh": "詹皮耶罗·兰比亚塞在围场。",
+    "captionEn": "Gianpiero Lambiase in the paddock.",
+    "stories": ["desk-6c23913354f21ad292ed"]
+  },
+  {
+    "asset": "fom-website/2026/Abu%20Dhabi/2021%20Abu%20Dhabi%20night%20helicopter.webp",
+    "source": "https://www.formula1.com/en/latest/article/formula-1-to-race-in-abu-dhabi-through-2040.4G9wt2dpguhRnQFW63Tn47",
+    "people": [],
+    "round": "abu-dhabi",
+    "frame": "Centre",
+    "archive": true,
+    "scene": "Night aerial view of Yas Marina Circuit",
+    "captionZh": "亚斯码头赛道夜景航拍。",
+    "captionEn": "Aerial view of Yas Marina Circuit at night.",
+    "stories": ["desk-264946b2e7eddabc319a"]
+  },
+  {
     "src": "https://e0.365dm.com/26/12/1600x900/skysports-toto-wolff-mercedes_7422444.jpg",
     "source": "https://www.skysports.com/f1/news/13619172/mercedes-chief-toto-wolff-accuses-cadillac-owners-of-being-all-talk-no-substance-amid-f1-team-sale-rumours",
     "people": ["TWO"],

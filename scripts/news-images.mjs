@@ -27,6 +27,7 @@ export async function newsPhotoCatalog(site) {
     FVA: { en: 'Frederic Vasseur', zh: '瓦塞尔', surname: 'vasseur', role: 'team-principal' },
     TWO: { en: 'Toto Wolff', zh: '沃尔夫', surname: 'wolff', role: 'team-principal' },
     JVO: { en: 'James Vowles', zh: '詹姆斯·沃尔斯', surname: 'vowles', role: 'team-principal' },
+    MKR: { en: 'Mike Krack', zh: '迈克·克拉克', surname: 'krack', team: 'aston martin', role: 'team-principal' },
     GLA: { en: 'Gianpiero Lambiase', zh: '兰比亚塞', surname: 'lambiase' },
     CHR: { en: 'Colton Herta', zh: '赫塔', surname: 'herta' },
     JCR: { en: 'Jak Crawford', zh: '克劳福德', surname: 'crawford' },

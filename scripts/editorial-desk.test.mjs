@@ -9,6 +9,41 @@ const people = Object.fromEntries(['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo',
 const now = Date.parse('2026-12-02T17:45:00Z');
 const date = new Date(now - 600_000).toISOString();
 
+test('writes about a confirmed venue extension only when both publishers agree on venue and term', () => {
+  const calendar = { ...rounds, 'abu-dhabi': ['阿布扎比', 'Abu Dhabi'] };
+  const reported = { publisher: 'Motorsport.com', url: 'https://www.motorsport.com/f1/news/abu-dhabi-extension/',
+    title: 'Abu Dhabi GP lands contract extension until 2040', limitedEvidence: true,
+    body: 'Formula 1 agreed a contract extension to hold the Abu Dhabi Grand Prix until 2040.' };
+  const official = { publisher: 'F1', url: 'https://www.formula1.com/en/latest/article/abu-dhabi-extension',
+    title: 'Formula 1 to race in Abu Dhabi through 2040',
+    body: 'Formula 1 has announced that the Abu Dhabi Grand Prix will remain on the calendar until at least 2040.' };
+  assert.equal(corroboratedArticle([reported, official], calendar, people)?.code, 'promoter-contract-extension-2040');
+  assert.equal(corroboratedArticle([reported, { ...official, limitedEvidence: true }], calendar, people), null);
+  assert.equal(corroboratedArticle([reported, { ...official,
+    title: 'Formula 1 to race in Qatar through 2040', body: official.body.replace('Abu Dhabi', 'Qatar'),
+  }], calendar, people), null);
+  assert.equal(corroboratedArticle([reported, { ...official,
+    title: official.title.replace('2040','2041'), body: official.body.replace('2040','2041'),
+  }], calendar, people), null);
+});
+
+test('reports consideration of a penalty review without treating it as a filed request', () => {
+  const [primary, secondary] = [{
+    publisher: 'Sky Sports', url: 'https://www.skysports.com/f1/news/norris-review',
+    title: 'McLaren weighs penalty review after the Qatar Grand Prix',
+    body: 'McLaren is considering a right of review after the stewards imposed a five-second penalty on Norris. The process requires new evidence.',
+  }, {
+    publisher: 'F1', url: 'https://www.formula1.com/en/latest/article/norris-review-qatar',
+    title: 'McLaren statement after the Qatar Grand Prix',
+    body: 'McLaren is considering a right of review of the five-second penalty handed to Lando Norris.',
+  }];
+  const catalog = { ...people, NOR: { surname: 'Norris', en: 'Lando Norris', zh: '兰多·诺里斯' } };
+  const article = corroboratedArticle([primary, secondary], rounds, catalog);
+  assert.match(article.titleEn, /considers seeking/);
+  assert.deepEqual(article.subjects, ['NOR']);
+  assert.equal(corroboratedArticle([primary, { ...secondary, body: secondary.body.replace('considering','rejecting') }], rounds, catalog), null);
+});
+
 function articles(name) {
   return [
     { publisher: 'Motorsport.com', date, url: `https://www.motorsport.com/f1/news/${name}/`,
