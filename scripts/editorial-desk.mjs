@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { sourceFollowup } from './news-followups.mjs';
 import { weekendCoverage } from './news-weekend-coverage.mjs';
 import { raceFollowup } from './news-race-followups.mjs';
-import { announcement } from './news-announcements.mjs';
+import { announcement, announcementHeadline } from './news-announcements.mjs';
 
 export const editorialPublishers = ['Sky Sports', 'Motorsport.com'];
 
@@ -255,7 +255,12 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
   ]);
   const recent = media.filter(row => sourcePublishers.includes(row[7].source) && !excluded.test(row[2]) &&
     Date.parse(row[1]) <= now && now - Date.parse(row[1]) <= 96 * hours);
-  const pool = Object.fromEntries(sourcePublishers.map(name => [name, recent.filter(row => row[7].source === name).slice(0, name === 'F1' ? 40 : 32)]));
+  const pool = Object.fromEntries(sourcePublishers.map(name => {
+    const rows = recent.filter(row => row[7].source === name);
+    const announcements = rows.filter(row => announcementHeadline.test(row[2]));
+    const remaining = rows.filter(row => !announcementHeadline.test(row[2]));
+    return [name, [...announcements.slice(0, 10), ...remaining, ...announcements.slice(10)].slice(0, name === 'F1' ? 40 : 32)];
+  }));
   if (full() || editorialPublishers.every(name => !pool[name].length)) return result();
 
   const sources = {};

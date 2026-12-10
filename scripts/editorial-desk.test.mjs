@@ -9,6 +9,24 @@ const people = Object.fromEntries(['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo',
 const now = Date.parse('2026-12-02T17:45:00Z');
 const date = new Date(now - 600_000).toISOString();
 
+test('checks confirmed announcements even below the ordinary publisher intake limit', async () => {
+  const lead = { publisher: 'Motorsport.com', url: 'https://www.motorsport.com/f1/news/milan-launch/',
+    date, title: 'F1 to hold 2027 season launch in Milan',
+    body: 'Formula 1 confirmed its 2027 season launch will take place in Milan on 18 February.' };
+  const official = { publisher: 'F1', url: 'https://www.formula1.com/en/latest/article/milan-launch', date,
+    title: '2027 launch details for the Milan event',
+    body: 'F1 The Show takes place in Milan on 18 February 2027 with all 11 teams.' };
+  const reports = [...Array.from({ length: 32 }, (_, i) =>
+    ({ ...lead, url: 'https://www.motorsport.com/f1/news/other-' + i, title: 'Unmatched headline ' + i, body: 'Other coverage.' })),
+    lead, official];
+  const archive = { articles: {} };
+  const options = { archive, rounds, people, seeds: [], now,
+    media: reports.map(ref => [null, ref.date, ref.title, null, null, null, null, { source: ref.publisher, url: ref.url }]),
+    evidence: row => reports.find(ref => ref.url === row[7].url) };
+  assert.equal((await fillEdition(options)).published, 1);
+  assert.match(Object.values(archive.articles)[0].note.title, /米兰/);
+});
+
 test('writes about a confirmed venue extension only when both publishers agree on venue and term', () => {
   const calendar = { ...rounds, 'abu-dhabi': ['阿布扎比', 'Abu Dhabi'] };
   const reported = { publisher: 'Motorsport.com', url: 'https://www.motorsport.com/f1/news/abu-dhabi-extension/',

@@ -4,6 +4,8 @@ const plain = text => text.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
+export const announcementHeadline = /\b(?:season launch|start times|v8s?|right of review|penalty challenge|norris penalty|post.season.{0,35}test|tyre test)\b/i;
+
 export function announcement([primary, secondary], rounds, people) {
   if (primary.limitedEvidence && secondary.limitedEvidence) return null;
   const title = plain(primary.title);
