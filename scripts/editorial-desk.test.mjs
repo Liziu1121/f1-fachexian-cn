@@ -101,9 +101,10 @@ test('publishes a reported contract when the official statement confirms the sam
   }], rounds, people), null);
 });
 
-test('holds excess originals until the next two-hour boundary', async () => {
-  const cast = Object.fromEntries(Array.from({ length: 11 }, (_, index) => {
-    const name = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel', 'India', 'Juliet', 'Kilo'][index];
+test('holds distinct originals for two future boundaries and releases them from the archive during a source outage', async () => {
+  const names = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel', 'India', 'Juliet',
+    'Kilo', 'Lima', 'Mike', 'November', 'Oscar', 'Papa'];
+  const cast = Object.fromEntries(names.map((name, index) => {
     return [name.toLowerCase(), { en: name, zh: '车手' + index, surname: name }];
   }));
   const entries = Object.values(cast).filter(person => person.en !== 'Bravo').flatMap(person => articles(person.en));
@@ -115,11 +116,14 @@ test('holds excess originals until the next two-hour boundary', async () => {
   const edition = await fillEdition(options);
   assert.equal(edition.published, 5);
   assert.equal(edition.preparedNext, 5);
+  assert.equal(edition.preparedLater, 5);
   const releaseTimes = Object.values(archive.articles).map(entry => entry.item[7].availableAt);
   assert.equal(releaseTimes.filter(at => at <= edition.nextStartsAt - 1).length, 5);
   assert.equal(releaseTimes.filter(at => at === edition.nextStartsAt).length, 5);
-  assert.equal((await fillEdition({ ...options, now: edition.nextStartsAt })).published, 5);
-  assert.equal(Object.keys(archive.articles).length, 10);
+  assert.equal(releaseTimes.filter(at => at === edition.nextStartsAt + 2 * 3600_000).length, 5);
+  assert.equal((await fillEdition({ ...options, now: edition.nextStartsAt, media: [] })).published, 5);
+  assert.equal((await fillEdition({ ...options, now: edition.nextStartsAt + 2 * 3600_000, media: [] })).published, 5);
+  assert.equal(Object.keys(archive.articles).length, 15);
 });
 
 test('publishes a new development when an official background source was used in an earlier story', async () => {

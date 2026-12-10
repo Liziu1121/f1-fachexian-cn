@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { sourceFollowup } from './news-followups.mjs';
 import { weekendCoverage } from './news-weekend-coverage.mjs';
 import { raceFollowup } from './news-race-followups.mjs';
+import { announcement } from './news-announcements.mjs';
 
 export const editorialPublishers = ['Sky Sports', 'Motorsport.com'];
 
@@ -96,7 +97,7 @@ function rosterAnnouncement(title, lines, catalog, round) {
 export function corroboratedArticle(refs, rounds, catalog) {
   if (refs.length !== 2 || !editorialPublishers.includes(refs[0].publisher) ||
       !hasEditorialSources(refs.map(ref => ({ name: ref.publisher, url: ref.url })))) return null;
-  const race = raceFollowup(refs, rounds, catalog);
+  const race = announcement(refs, rounds, catalog) ?? raceFollowup(refs, rounds, catalog);
   if (race) return race;
   if (refs.some(ref => ref.limitedEvidence)) return weekendCoverage(refs, rounds, catalog, teamNames, { limited: true });
   const followup = sourceFollowup(refs, catalog);
@@ -241,9 +242,12 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
   const number = Math.floor(now / interval);
   const nextStartsAt = (number + 1) * interval;
   const published = Object.values(archive.articles).filter(entry => entry.item[7]?.editorial === 'original' && entry.item[7].topicKey);
-  const counts = [number, number + 1].map(window => [...published.map(entry => entry.item), ...seeds]
+  // Ship two upcoming editions when enough stories are ready. Pages can then reveal them
+  // at their release times even if the next scheduled GitHub run takes over two hours.
+  const counts = [number, number + 1, number + 2].map(window => [...published.map(entry => entry.item), ...seeds]
     .filter(row => Math.floor(Date.parse(row[1]) / interval) === window).length);
-  const result = () => ({ window: number, published: counts[0], target: 5, preparedNext: counts[1], nextStartsAt });
+  const result = () => ({ window: number, published: counts[0], target: 5, preparedNext: counts[1],
+    preparedLater: counts[2], nextStartsAt });
   const full = () => counts.every(count => count >= 5);
   const used = new Set([
     ...published.map(entry => entry.refs[0]?.url),
@@ -266,7 +270,7 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
   const articles = Object.values(sources).flat().sort((a,b) => Date.parse(b.date) - Date.parse(a.date));
   for (const primary of articles) {
     if (full()) break;
-    if (!editorialPublishers.includes(primary.publisher) || now - Date.parse(primary.date) > 48 * hours) continue;
+    if (!editorialPublishers.includes(primary.publisher) || now - Date.parse(primary.date) > 72 * hours) continue;
     const matchesForSource = articles.filter(ref => ref.publisher !== primary.publisher)
       .map(secondary => ({ secondary, article: corroboratedArticle([primary, secondary], rounds, people) }))
       .filter(match => match.article)
@@ -280,8 +284,8 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
       if (matches.has(topicKey) || seeds.some(row => row[7].round === round &&
           row[7].subjects?.length === subjects.length && subjects.every(code => row[7].subjects.includes(code)) &&
           (row[7].references ?? []).some(ref => ref.url === primary.url))) continue;
-      const slot = counts[0] < 5 ? 0 : 1;
-      const availableAt = slot === 0 ? now : nextStartsAt;
+      const slot = counts.findIndex(count => count < 5);
+      const availableAt = slot === 0 ? now : (number + slot) * interval;
       const id = 'desk-' + hash(topicKey);
       const references = [primary, secondary].flatMap(ref => [
         { name: ref.publisher, url: ref.url },

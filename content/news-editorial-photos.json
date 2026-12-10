@@ -1,5 +1,36 @@
 [
   {
+    "src": "https://cdn-1.motorsport.com/images/mgl/6x7ZNV5Y/s1000/mohammed-ben-sulayem-fia-presi.jpg",
+    "source": "https://www.motorsport.com/f1/news/f1s-return-to-v8-engines-in-2030-confirmed/10881988/",
+    "people": [],
+    "archive": true,
+    "scene": "FIA President Mohammed Ben Sulayem and Formula One Group CEO Stefano Domenicali",
+    "captionZh": "国际汽联主席穆罕默德·本·苏拉耶姆与 F1 首席执行官斯特凡诺·多梅尼卡利。",
+    "captionEn": "FIA President Mohammed Ben Sulayem and Formula One Group CEO Stefano Domenicali.",
+    "stories": ["desk-0795dd15755da56e1f5c"]
+  },
+  {
+    "src": "https://cdn-1.motorsport.com/images/amp/6n7b4bO0/s1000/pitlane-atmosphere-2.webp",
+    "source": "https://www.motorsport.com/f1/news/f1-2027-race-start-times-in-full/10881745/",
+    "people": [],
+    "archive": true,
+    "scene": "F1 pit lane",
+    "captionZh": "F1 比赛周末的维修区。",
+    "captionEn": "The pit lane during an F1 race weekend.",
+    "stories": ["desk-1f7773a8c59e79356156"]
+  },
+  {
+    "asset": "fom-website/campaign/support-f1/F1%20The%20Show/F1%20Live%20Milan%20The%20Show%20KV%20Final.webp",
+    "source": "https://www.formula1.com/en/latest/article/f1-the-show-ticket-sale-date-confirmed-for-2027-season-launch-in-milan.70oBli3fXCMXrEFYpC2Qb8",
+    "people": [],
+    "frame": "Centre",
+    "archive": false,
+    "scene": "Official F1 The Show artwork for the Milan season launch",
+    "captionZh": "米兰新赛季发布会 F1 The Show 官方海报。",
+    "captionEn": "Formula 1’s official artwork for the Milan season launch.",
+    "stories": ["desk-07a04f15f5018033c4ed"]
+  },
+  {
     "asset": "fom-website/2026/Aston%20Martin/GettyImages-2301669402.webp",
     "source": "https://www.formula1.com/en/latest/article/krack-confirms-departure-from-aston-martin-ahead-of-2027.5rqSfD73TUARjk6nlUFepT",
     "round": "united-states",

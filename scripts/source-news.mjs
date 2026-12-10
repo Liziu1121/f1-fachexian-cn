@@ -197,7 +197,7 @@ export async function sourceNews(rows, existingNotes, results, cacheDir, options
   await rename(file + '.tmp', file);
   const entries = Object.values(archive.articles).filter(entry => !entry.item[0].startsWith('original-') &&
     (entry.item[7].editorial !== 'original' || entry.item[7].topicKey));
-  const status = `Editorial window ${edition.window}: ${edition.published}/${edition.target} published, ${edition.preparedNext}/${edition.target} prepared for the next window. ${newOfficial} new F1 reports.`;
+  const status = `Editorial window ${edition.window}: ${edition.published}/${edition.target} published, ${edition.preparedNext}/${edition.target} prepared for the next window and ${edition.preparedLater}/${edition.target} for the following window. ${newOfficial} new F1 reports.`;
   console.log(status);
   const intake = [...sourceChecks].map(([source, counts]) => source + ' · ' +
     [...counts].map(([label, count]) => label + ' ' + count).join(', '));
