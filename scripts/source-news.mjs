@@ -107,7 +107,7 @@ export async function sourceNews(rows, existingNotes, results, cacheDir, options
     archive.articles[id] ??= entry;
   }
   const recent = rows.filter(row => editorialUrl(row[7]?.source, row[7]?.url) && !ignored.test(row[2]) &&
-    Date.parse(row[1]) <= now && Date.parse(row[1]) >= now - 96 * hour);
+    Date.parse(row[1]) <= now && Date.parse(row[1]) >= now - (row[7].source === 'F1' ? 168 : 96) * hour);
   const articles = recent.filter(row => row[7].source === 'F1');
   const supported = results.items.filter(row => results.notes[row[0]]?.classification)
     .sort((a, b) => Date.parse(b[1]) - Date.parse(a[1]));

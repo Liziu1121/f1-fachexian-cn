@@ -3,6 +3,7 @@ import { sourceFollowup } from './news-followups.mjs';
 import { weekendCoverage } from './news-weekend-coverage.mjs';
 import { raceFollowup } from './news-race-followups.mjs';
 import { announcement, announcementHeadline } from './news-announcements.mjs';
+import { confirmedDevelopment, developmentHeadline } from './news-confirmed-developments.mjs';
 
 export const editorialPublishers = ['Sky Sports', 'Motorsport.com'];
 
@@ -97,7 +98,8 @@ function rosterAnnouncement(title, lines, catalog, round) {
 export function corroboratedArticle(refs, rounds, catalog) {
   if (refs.length !== 2 || !editorialPublishers.includes(refs[0].publisher) ||
       !hasEditorialSources(refs.map(ref => ({ name: ref.publisher, url: ref.url })))) return null;
-  const race = announcement(refs, rounds, catalog) ?? raceFollowup(refs, rounds, catalog);
+  const race = announcement(refs, rounds, catalog) ?? confirmedDevelopment(refs, rounds, catalog, teamNames) ??
+    raceFollowup(refs, rounds, catalog);
   if (race) return race;
   if (refs.some(ref => ref.limitedEvidence)) return weekendCoverage(refs, rounds, catalog, teamNames, { limited: true });
   const followup = sourceFollowup(refs, catalog);
@@ -254,12 +256,13 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
     ...seeds.map(row => row[7].references?.[0]?.url),
   ]);
   const recent = media.filter(row => sourcePublishers.includes(row[7].source) && !excluded.test(row[2]) &&
-    Date.parse(row[1]) <= now && now - Date.parse(row[1]) <= 96 * hours);
+    Date.parse(row[1]) <= now && now - Date.parse(row[1]) <= (row[7].source === 'F1' ? 168 : 96) * hours);
   const pool = Object.fromEntries(sourcePublishers.map(name => {
     const rows = recent.filter(row => row[7].source === name);
-    const announcements = rows.filter(row => announcementHeadline.test(row[2]));
-    const remaining = rows.filter(row => !announcementHeadline.test(row[2]));
-    return [name, [...announcements.slice(0, 10), ...remaining, ...announcements.slice(10)].slice(0, name === 'F1' ? 40 : 32)];
+    const priority = row => announcementHeadline.test(row[2]) || developmentHeadline.test(row[2]);
+    const announcements = rows.filter(priority);
+    const regular = rows.filter(row => !priority(row));
+    return [name, [...announcements.slice(0, 12), ...regular, ...announcements.slice(12)].slice(0, name === 'F1' ? 56 : 40)];
   }));
   if (full() || editorialPublishers.every(name => !pool[name].length)) return result();
 

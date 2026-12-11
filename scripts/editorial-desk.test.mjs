@@ -9,6 +9,20 @@ const people = Object.fromEntries(['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo',
 const now = Date.parse('2026-12-02T17:45:00Z');
 const date = new Date(now - 600_000).toISOString();
 
+test('discovers a confirmed new team principal without a preconfigured name', () => {
+  const sky = { publisher: 'Sky Sports', url: 'https://www.skysports.com/f1/news/williams-appointment',
+    title: 'Williams appoint Morgan Rivers as team boss',
+    body: 'Williams have appointed Morgan Rivers as their new team principal from January.' };
+  const official = { publisher: 'F1', url: 'https://www.formula1.com/en/latest/article/williams-appointment',
+    title: 'Williams announce Rivers as new team principal',
+    body: 'The team confirmed that Morgan Rivers will be the new team principal from January.' };
+  const article = corroboratedArticle([sky, official], rounds, people);
+  assert.equal(article.titleEn, 'Williams appoints Morgan Rivers as team principal');
+  assert.deepEqual(article.subjects, []);
+  assert.equal(corroboratedArticle([sky, { ...official, title: 'Williams linked with Rivers for team principal' }], rounds, people), null);
+  assert.equal(corroboratedArticle([sky, { ...official, body: official.body.replace('Morgan Rivers', 'Avery Rivers') }], rounds, people), null);
+});
+
 test('checks confirmed announcements even below the ordinary publisher intake limit', async () => {
   const lead = { publisher: 'Motorsport.com', url: 'https://www.motorsport.com/f1/news/milan-launch/',
     date, title: 'F1 to hold 2027 season launch in Milan',

@@ -1,5 +1,35 @@
 [
   {
+    "src": "https://cdn-1.motorsport.com/images/amp/6grQ4pbY/s1000/jonathan-wheatley-2.webp",
+    "source": "https://www.motorsport.com/f1/news/official-aston-martin-announces-jonathan-wheatley-as-new-f1-team-principal/10882045/",
+    "people": ["JWH"],
+    "archive": true,
+    "scene": "Jonathan Wheatley in the F1 paddock",
+    "captionZh": "乔纳森·惠特利在 F1 围场。",
+    "captionEn": "Jonathan Wheatley in the F1 paddock.",
+    "stories": ["desk-0fbb299812efa58415a3"]
+  },
+  {
+    "src": "https://e0.365dm.com/26/12/1600x900/skysports-zak-brown-mclaren_7427118.jpg",
+    "source": "https://www.skysports.com/f1/news/13621217/mclaren-chief-zak-brown-says-cadillac-owners-should-put-money-back-into-f1-if-they-make-quick-sale",
+    "people": ["ZBR"],
+    "archive": true,
+    "scene": "McLaren chief executive Zak Brown",
+    "captionZh": "迈凯伦首席执行官扎克·布朗。",
+    "captionEn": "McLaren chief executive Zak Brown.",
+    "stories": ["desk-e48c651327b27c2a856a"]
+  },
+  {
+    "src": "https://e0.365dm.com/26/12/1600x900/skysports-f1-2026-london-marathon_7427229.jpg",
+    "source": "https://www.skysports.com/f1/news/13621257/london-marathon-f1s-11-teams-joining-forces-to-all-enter-runners-in-2027-race-in-charity-fundraising-initiative",
+    "people": [],
+    "archive": true,
+    "scene": "Sky Sports illustration for the London Marathon charity initiative",
+    "captionZh": "Sky Sports 为 F1 车队参加伦敦马拉松公益活动使用的配图。",
+    "captionEn": "Sky Sports imagery for the F1 London Marathon charity initiative.",
+    "stories": ["desk-b81d2220d1da8f4bc073"]
+  },
+  {
     "src": "https://cdn-1.motorsport.com/images/mgl/6x7ZNV5Y/s1000/mohammed-ben-sulayem-fia-presi.jpg",
     "source": "https://www.motorsport.com/f1/news/f1s-return-to-v8-engines-in-2030-confirmed/10881988/",
     "people": [],
@@ -146,7 +176,8 @@
     "captionZh": "维斯塔潘与红牛比赛工程师詹皮耶罗·兰比亚塞。",
     "captionEn": "Max Verstappen with Red Bull race engineer Gianpiero Lambiase.",
     "stories": [
-      "abu-dhabi-lambiase-final-race"
+      "abu-dhabi-lambiase-final-race",
+      "desk-f69a517f0e0e1ceb78e0"
     ]
   },
   {

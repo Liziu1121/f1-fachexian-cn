@@ -28,6 +28,8 @@ export async function newsPhotoCatalog(site) {
     TWO: { en: 'Toto Wolff', zh: '沃尔夫', surname: 'wolff', role: 'team-principal' },
     JVO: { en: 'James Vowles', zh: '詹姆斯·沃尔斯', surname: 'vowles', role: 'team-principal' },
     MKR: { en: 'Mike Krack', zh: '迈克·克拉克', surname: 'krack', team: 'aston martin', role: 'team-principal' },
+    JWH: { en: 'Jonathan Wheatley', zh: '乔纳森·惠特利', surname: 'wheatley', team: 'aston martin', role: 'team-principal' },
+    ZBR: { en: 'Zak Brown', zh: '扎克·布朗', surname: 'brown', team: 'mclaren', role: 'chief executive' },
     GLA: { en: 'Gianpiero Lambiase', zh: '兰比亚塞', surname: 'lambiase' },
     CHR: { en: 'Colton Herta', zh: '赫塔', surname: 'herta' },
     JCR: { en: 'Jak Crawford', zh: '克劳福德', surname: 'crawford' },
