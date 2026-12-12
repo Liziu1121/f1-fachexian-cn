@@ -28,6 +28,7 @@ export function patchNews(js, replace) {
   if (!oldMerge) throw new Error('The mirror’s news refresh implementation has changed.');
   const merge = [
     '  const preparedOriginals=new Map();',
+    '  let mediaIds=[];',
     '  let releaseTimer;',
     '  function releasePreparedNews() {',
     '    clearTimeout(releaseTimer);',
@@ -44,6 +45,10 @@ export function patchNews(js, replace) {
     '  function mergeNewsFeed(feed, updateLead=true) {',
     '    const changed=new Set(), waiting=[];',
     '    if (!Array.isArray(feed?.items)) return {changed,waiting};',
+    '    if (Array.isArray(feed.mediaIds) && mediaIds.join()!==feed.mediaIds.join()) {',
+    '      mediaIds=feed.mediaIds;',
+    '      changed.add("media");',
+    '    }',
     '    const leadChanged=updateLead&&officialNewsLeadId!==feed.leadId;',
     '    if (updateLead) officialNewsLeadId=feed.leadId;',
     '    for (const [id,stamp,titleEn,summaryEn,kind,image,zh,info] of [...feed.items,...(feed.scheduledItems||[])]) {',
@@ -101,7 +106,7 @@ export function patchNews(js, replace) {
     '  let nextNewsFetch=0;',
     '  async function refreshNewsArchive() {',
     '    if (!canUseServer || Date.now()<nextNewsFetch) return;',
-    '    nextNewsFetch=Date.now()+300000;',
+    '    nextNewsFetch=Date.now()+60000;',
     '    const feed=await api("news/latest",14000);',
     '    if (!Array.isArray(feed?.items)) { nextNewsFetch=Date.now()+60000; return; }',
     '    const items=[...feed.items,...(feed.scheduledItems||[])];',
@@ -133,7 +138,24 @@ export function patchNews(js, replace) {
     '        same||isChineseNewsText(article.summary)||!article.summaryEn?"":translateNewsInBrowser(article.summaryEn)');
   edit('signal:AbortSignal.timeout(timeout),headers:{Accept:"application/json"}',
     'signal:AbortSignal.timeout(timeout),cache:path.startsWith("news/")?"no-cache":"default",headers:{Accept:"application/json"}');
-  edit('function newsSpotlight(now=Date.now(),en=window.F1_LOCALE.english())', 'function newsSpotlight(now=Date.now())');
+  edit('function newsSpotlight(now=Date.now(),en=window.F1_LOCALE.english())', `function drawMediaUpdates() {
+    let block=qs("#newsMediaUpdates");
+    if (!block) {
+      block=document.createElement("section");
+      block.id="newsMediaUpdates";
+      qs("#newsSpotlight").after(block);
+    }
+    const en=window.F1_LOCALE.english();
+    const links=mediaIds.map(id=>newsById.get(id)).filter(item=>item?.sourceUrl?.startsWith("https://")&&
+      Date.now()-Date.parse(item.stamp)<72*3600000).map(item=>
+      '<a href="'+safe(item.sourceUrl)+'" target="_blank" rel="noopener noreferrer">'+
+      '<span>'+safe(item.source)+' · '+safe(newsDate(item))+'</span><strong>'+safe(newsText(item,en).title)+
+      '</strong><span aria-hidden="true">↗</span></a>');
+    block.hidden=!links.length;
+    block.innerHTML='<h2>'+(en?'Media updates':'媒体动态')+'</h2>'+links.join("");
+  }
+
+  function newsSpotlight(now=Date.now())`);
   edit('season tickets?|betting|bets|F1 Academy', 'season tickets?|betting|bet builder|bets|F1 Academy');
   edit('item.image&&Date.parse(item.stamp)<=now+300000&&\n        (en||isChineseNewsText(item.title))&&!promoOrOtherSeries.test',
     '(item.title||item.titleEn)&&Date.parse(item.stamp)<=now+300000&&\n        !promoOrOtherSeries.test');
@@ -204,7 +226,8 @@ export function patchNews(js, replace) {
     const visual=cover?newsCover(item,lead?1200:cover==="thumb"?480:760,!lead):null;
     return '<article class="news-card'+(lead?' news-lead':'')+'">'+
       (visual?.markup?'<div class="news-visual" data-photo-kind="'+safe(visual.kind)+'">'+visual.markup+'</div>':'')+
-      '<div class="news-card-copy"><div class="race-kicker">'+safe(item.source||"F1")+" · "+safe(newsDate(item))+'</div><h2>'+
+        '<div class="news-card-copy"><div class="race-kicker">'+safe(item.source||"F1")+
+        (item.kind==="数据分析"?(en?" · Analysis":" · 数据分析"):"")+" · "+safe(newsDate(item))+'</div><h2>'+
       '<button class="news-title-button" type="button" data-news-entry="'+safe(item.id)+'">'+safe(title)+'</button></h2>'+
       '<span class="sub">'+label+'</span></div></article>';
   }
@@ -284,7 +307,8 @@ export function patchNews(js, replace) {
       const context=newsSessions[article.id];
       const unavailable=en?"This report has no full text available on this site.":"此报道暂未提供可在本站刊登的全文。";
       detail.innerHTML='<button type="button" class="action news-back" data-news-entry="">'+(en?"Back to reports":"返回新闻列表")+'</button>'+
-        '<header><p class="eyebrow">'+safe(article.source||"F1")+' · '+safe(newsDate(article))+'</p>'+
+        '<header><p class="eyebrow">'+safe(article.source||"F1")+
+        (article.kind==="数据分析"?(en?" · Analysis":" · 数据分析"):"")+' · '+safe(newsDate(article))+'</p>'+
         '<h1 class="page-title" tabindex="-1">'+safe(title)+'</h1></header>'+
         (visual.markup?'<figure data-photo-kind="'+safe(visual.kind)+'">'+visual.markup+
           '<figcaption>'+safe(visual.caption)+'</figcaption></figure>':'')+
@@ -322,6 +346,7 @@ export function patchNews(js, replace) {
     '    }',
     '    return selected;',
   ].join('\n'));
+  edit('    qs("#newsSpotlight").innerHTML=', '    drawMediaUpdates();\n    qs("#newsSpotlight").innerHTML=');
   edit('    if (image.matches?.(".following-track-image[data-layout]")) {',
     '    if (image.matches?.(".news-visual img,.news-detail figure img")) {\n'+
     '      image.closest(".news-visual,figure").classList.add("photo-unavailable");\n'+

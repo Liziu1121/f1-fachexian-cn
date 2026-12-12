@@ -10,7 +10,7 @@ import { writeReports } from './newsroom.mjs';
 import { patchNews } from './news-overlay.mjs';
 import { editorialPhotos, newsImages, newsPhotoCatalog } from './news-images.mjs';
 import { sourceReports } from './source-reports.mjs';
-import { sourceNews } from './source-news.mjs';
+import { mediaUpdates, sourceNews } from './source-news.mjs';
 import '../live/breaking-news.js';
 import { hasEditorialSources } from './editorial-desk.mjs';
 
@@ -295,10 +295,17 @@ export async function installContent({ root, site, cacheDir, replaceOnce }) {
     buildNews(site, cacheDir, notes, edition), writeReports(site, media), sourceReports(root, cacheDir, media), newsPhotoCatalog(site), archivedRaceNews(site, cacheDir),
   ]);
   Object.assign(notes, editorial.notes, licensed.notes, sourced.notes, breaking.notes);
-  const desk = await sourceNews(externalNews.items, notes, editorial, cacheDir, {
+  const headlines = mediaUpdates(externalNews.items);
+  const [desk, translated] = await Promise.all([sourceNews(externalNews.items, notes, editorial, cacheDir, {
     rounds: raceNewsNames, people: photoCatalog.people,
+    standings: (await json(join(site, 'api', 'standings', '2026', 'drivers.json'), {})).rows,
     seeds: sourced.items.filter(row => row[7].editorial === 'original'),
-  });
+  }), translateLiveHeadlines({ items: headlines.map(row => ({ title: row[2], titleZh: row[6]?.title })) }, cacheDir)]);
+  const mediaIds = headlines.map(row => row[0]);
+  for (const [index, headline] of translated.items.entries()) {
+    const row = headlines[index];
+    if (headline.titleZh) row[6] = { ...row[6], title: headline.titleZh };
+  }
   Object.assign(notes, desk.notes);
   const merged = new Map([...externalNews.items, ...editorial.items, ...licensed.items, ...sourced.items, ...desk.items, ...breaking.items]
     .map(row => [row[0], row]));
@@ -320,7 +327,7 @@ export async function installContent({ root, site, cacheDir, replaceOnce }) {
   const images = newsImages(originalItems, notes, media, photoCatalog, photoEvidence);
   const now = Date.now();
   const available = row => !(row[7].availableAt > now);
-  const feed = { ...externalNews, editorialEdition: desk.edition,
+  const feed = { ...externalNews, editorialEdition: desk.edition, mediaIds,
     items: images.filter(available), scheduledItems: images.filter(row => !available(row)),
     leadId: originalItems.find(row => row[7].onSite && row[7].breaking && now - Date.parse(row[1]) < 2 * 3600_000)?.[0] ??
       originalItems.find(row => row[7].onSite && available(row) && !row[0].startsWith('fia-'))?.[0] ??

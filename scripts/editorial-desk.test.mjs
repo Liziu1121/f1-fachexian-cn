@@ -1,13 +1,84 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { corroboratedArticle, fillEdition, hasEditorialSources } from './editorial-desk.mjs';
-import { syndicatedMotorsportLinks } from './source-news.mjs';
+import { mediaUpdates, recoverOriginals, syndicatedMotorsportLinks } from './source-news.mjs';
+import { analyses } from './news-analysis.mjs';
 
 const rounds = { qatar: ['卡塔尔', 'Qatar'] };
 const people = Object.fromEntries(['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf']
   .map((name, index) => [name.toLowerCase(), { en: name, zh: '车手' + index, surname: name }]));
 const now = Date.parse('2026-12-02T17:45:00Z');
 const date = new Date(now - 600_000).toISOString();
+
+const headline = ref => [ref.url, ref.date, ref.title, '', '', '', {}, { source: ref.publisher, url: ref.url }];
+const skyUrl = 'https://www.skysports.com/f1/news/';
+const f1Url = 'https://www.formula1.com/en/latest/article/';
+
+test('a decision needs two verdicts, not a prior hearing notice, and reaches a full edition once', async () => {
+  const body = 'McLaren’s right of review rejected at Qatar GP. Norris keeps a five-second penalty. Russell took fourth, Norris fifth. Red Bull stays third.';
+  const sky = { publisher: 'Sky Sports', url: skyUrl + 'review', date, title: 'McLaren fail to overturn Norris penalty at Qatar GP', body };
+  const f1 = { publisher: 'F1', url: f1Url + 'review', date, title: 'Verdict at Qatar Grand Prix', body };
+  const roster = { NOR: { surname: 'norris' } };
+  assert.equal(corroboratedArticle([sky, { ...f1, body: 'McLaren requested a right of review at Qatar.' }], rounds, roster), null);
+  const seeds = Array.from({ length: 15 }, (_, i) => ['seed-' + i, new Date(now + Math.floor(i / 5) * 7200000).toISOString(),
+    '', '', '', '', {}, { topicKey: 'seed:' + i }]);
+  const archive = { articles: {} };
+  const options = { archive, seeds, rounds, people: roster, now, media: [sky, f1].map(headline),
+    evidence: row => row[7].source === 'F1' ? f1 : sky };
+  assert.equal((await fillEdition(options)).published, 6);
+  assert.equal((await fillEdition(options)).published, 6);
+  const [{ item, note }] = Object.values(archive.articles);
+  assert.match(item[7].topicKey, /review-rejected/);
+  assert.match(note.fullTextEn.join(' '), /Russell/);
+  assert.match(note.fullTextZh.join(' '), /驳回/);
+});
+
+test('media links show recent publisher items only and do not manufacture original articles', async () => {
+  const fresh = { title: 'Latest technical insight', date, publisher: 'Sky Sports', url: skyUrl + 'report' };
+  const rows = [fresh, { ...fresh, url: skyUrl + 'duplicate' },
+    { ...fresh, title: 'Not verified', url: 'https://example.com/news' },
+    { ...fresh, title: 'Future', date: new Date(now + 1).toISOString() },
+    { ...fresh, title: 'Old', date: new Date(now - 73 * 3600000).toISOString() }].map(headline);
+  assert.deepEqual(mediaUpdates(rows, now), [rows[0]]);
+  const edition = await fillEdition({ archive: { articles: {} }, media: [rows[0]], rounds, people, now, seeds: [], evidence: () => fresh });
+  assert.equal(edition.published, 0);
+});
+
+test('restoring after cache loss preserves release dates and rejects unpublished or mismatched bodies', () => {
+  const id = 'desk-' + 'a'.repeat(20);
+  const at = now + 7200000;
+  const row = [id, new Date(at).toISOString(), 'Title', '', '原创报道', '', { title: '标题' },
+    { editorial: 'original', availableAt: at, topicKey: 'topic', bodyRevision: 'v2' }];
+  const note = { revision: 'v2', fullTextZh: ['正文'], fullTextEn: ['Text'],
+    references: [{ name: 'Sky Sports', url: skyUrl + 'a' }, { name: 'F1', url: f1Url + 'b' }] };
+  const feed = { items: [], scheduledItems: [row] };
+  assert.equal(recoverOriginals(feed, { [id]: note })[id].item[7].availableAt, at);
+  assert.deepEqual(recoverOriginals(feed, { [id]: { ...note, revision: 'v1' } }), {});
+  assert.deepEqual(recoverOriginals(feed, { [id]: { ...note, fullTextZh: [] } }), {});
+});
+
+test('season analysis requires matched drivers, reciprocal scores and official results, and reports disagreements', () => {
+  const sources = [
+    { publisher: 'Sky Sports', date, title: '2026 Driver Ratings', body:
+      'Alpha, Ferrari - 9/10 Qualifying vs team-mate: 1-0 / Points vs team-mate: 25-18 ' +
+      'Bravo, Ferrari - 8/10 Qualifying vs team-mate: 0-1 / Points vs team-mate: 18-25' },
+    { publisher: 'F1', date, title: '2026 Qualifying and race head-to-heads',
+      body: 'As the season concludes. Qualifying: Alpha 0-1 Bravo Race: Alpha 1-0 Bravo' },
+  ];
+  const rows = [['1', '', 'Alpha', 'Ferrari', '', '', '25'], ['2', '', 'Bravo', 'Ferrari', '', '', '18']];
+  const results = { items: [['report-qatar', date, '', '', '', '', {}, { round: 'qatar' }]],
+    notes: { 'report-qatar': { classification: { en: { rows } } } } };
+  const standings = [['1', 'Alpha AAA', '', 'Ferrari', '25'], ['2', 'Bravo BBB', '', 'Ferrari', '18']];
+  const cast = { AAA: { ...people.alpha, team: 'ferrari' }, BBB: { ...people.bravo, team: 'ferrari' } };
+  const run = () => [...analyses(sources, results, rounds, { ferrari: ['法拉利', 'Ferrari'] }, cast, standings)];
+  assert.match(run()[0].article.fullTextZh.join(' '), /有出入/);
+  assert.match(run()[0].article.fullTextEn.join(' '), /difference of 7/);
+  standings[0][4] = '20';
+  assert.equal(run().length, 0);
+  standings[0][4] = '25';
+  sources[0].body = sources[0].body.replace('18-25', '18-20');
+  assert.equal(run().length, 0);
+});
 
 test('discovers a confirmed new team principal without a preconfigured name', () => {
   const sky = { publisher: 'Sky Sports', url: 'https://www.skysports.com/f1/news/williams-appointment',

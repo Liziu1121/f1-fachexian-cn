@@ -4,6 +4,7 @@ import { weekendCoverage } from './news-weekend-coverage.mjs';
 import { raceFollowup } from './news-race-followups.mjs';
 import { announcement, announcementHeadline } from './news-announcements.mjs';
 import { confirmedDevelopment, developmentHeadline } from './news-confirmed-developments.mjs';
+import { analyses, tableHeadline } from './news-analysis.mjs';
 
 export const editorialPublishers = ['Sky Sports', 'Motorsport.com'];
 
@@ -239,7 +240,13 @@ export function corroboratedArticle(refs, rounds, catalog) {
   return null;
 }
 
-export async function fillEdition({ archive, media, evidence, rounds, people, seeds, now }) {
+export function timelySource(row, now) {
+  const age = now - Date.parse(row[1]);
+  const weekly = row[7].source === 'F1' || (row[7].source === 'Sky Sports' && tableHeadline.test(row[2]));
+  return age >= 0 && age <= (weekly ? 168 : 96) * hours;
+}
+
+export async function fillEdition({ archive, media, evidence, rounds, people, seeds, now, results, standings = [] }) {
   const interval = 2 * hours;
   const number = Math.floor(now / interval);
   const nextStartsAt = (number + 1) * interval;
@@ -255,16 +262,20 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
     ...published.map(entry => entry.refs[0]?.url),
     ...seeds.map(row => row[7].references?.[0]?.url),
   ]);
-  const recent = media.filter(row => sourcePublishers.includes(row[7].source) && !excluded.test(row[2]) &&
-    Date.parse(row[1]) <= now && now - Date.parse(row[1]) <= (row[7].source === 'F1' ? 168 : 96) * hours);
+  const recent = media.filter(row => sourcePublishers.includes(row[7].source) && timelySource(row, now) &&
+    (!excluded.test(row[2]) || tableHeadline.test(row[2])));
   const pool = Object.fromEntries(sourcePublishers.map(name => {
     const rows = recent.filter(row => row[7].source === name);
-    const priority = row => announcementHeadline.test(row[2]) || developmentHeadline.test(row[2]);
-    const announcements = rows.filter(priority);
+    const priority = row => tableHeadline.test(row[2]) || announcementHeadline.test(row[2]) || developmentHeadline.test(row[2]);
+    const announcements = rows.filter(priority).sort((a,b) => Number(tableHeadline.test(b[2])) - Number(tableHeadline.test(a[2])));
     const regular = rows.filter(row => !priority(row));
     return [name, [...announcements.slice(0, 12), ...regular, ...announcements.slice(12)].slice(0, name === 'F1' ? 56 : 40)];
   }));
-  if (full() || editorialPublishers.every(name => !pool[name].length)) return result();
+  // A reserved edition must not block a new decision or announcement.
+  const currentFilled = counts[0] >= 5;
+  const newThisWindow = stamp => Date.parse(stamp) >= number * interval;
+  if (editorialPublishers.every(name => !pool[name].length) ||
+      (full() && !recent.some(row => newThisWindow(row[1])))) return result();
 
   const sources = {};
   for (const name of sourcePublishers) {
@@ -276,40 +287,50 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
   }
   const matches = new Set([...published.map(entry => entry.item[7].topicKey), ...seeds.map(row => row[7].topicKey)]);
   const articles = Object.values(sources).flat().sort((a,b) => Date.parse(b.date) - Date.parse(a.date));
-  for (const primary of articles) {
-    if (full()) break;
-    if (!editorialPublishers.includes(primary.publisher) || now - Date.parse(primary.date) > 72 * hours) continue;
-    const matchesForSource = articles.filter(ref => ref.publisher !== primary.publisher)
-      .map(secondary => ({ secondary, article: corroboratedArticle([primary, secondary], rounds, people) }))
-      .filter(match => match.article)
-      .sort((a, b) => b.article.fullTextEn.length - a.article.fullTextEn.length ||
-        Number(editorialPublishers.includes(b.secondary.publisher)) - Number(editorialPublishers.includes(a.secondary.publisher)));
-    for (const { article, secondary } of matchesForSource) {
-      if (full()) break;
-      const { code, round, subjects, titleZh, titleEn, fullTextZh, fullTextEn, sharedSource } = article;
-      if (used.has(primary.url) && !sharedSource) continue;
-      const topicKey = [new Date(primary.date).getUTCFullYear(), round, code, ...subjects.slice().sort()].join(':');
-      if (matches.has(topicKey) || seeds.some(row => row[7].round === round &&
-          row[7].subjects?.length === subjects.length && subjects.every(code => row[7].subjects.includes(code)) &&
-          (row[7].references ?? []).some(ref => ref.url === primary.url))) continue;
-      const slot = counts.findIndex(count => count < 5);
-      const availableAt = slot === 0 ? now : (number + slot) * interval;
-      const id = 'desk-' + hash(topicKey);
-      const references = [primary, secondary].flatMap(ref => [
-        { name: ref.publisher, url: ref.url },
-        ...(ref.syndicatedBody ? [{ name: ref.syndicatedPublisher, url: ref.syndicatedBody }] : []),
-      ]);
-      archive.articles[id] = {
-        item: [id, new Date(availableAt).toISOString(), titleEn, '', '原创报道', '', { title: titleZh },
-          { source: 'F1 发车线', round, subjects, editorial: 'original', topicKey, availableAt }],
-        note: { title: titleZh, fullTextZh, fullTextEn, sources: references.map(ref => ref.name), references },
-        refs: [primary, secondary].map(ref => ({ publisher: ref.publisher, url: ref.url })),
-      };
-      matches.add(topicKey);
-      used.add(primary.url);
-      counts[slot]++;
-      if (!sharedSource) break;
+  function* candidates() {
+    for (const primary of articles) {
+      if (!editorialPublishers.includes(primary.publisher) || excluded.test(primary.title) || (full() && !newThisWindow(primary.date)) ||
+          now - Date.parse(primary.date) > 72 * hours) continue;
+      const matchesForSource = articles.filter(ref => ref.publisher !== primary.publisher && !excluded.test(ref.title))
+        .map(secondary => ({ secondary, article: corroboratedArticle([primary, secondary], rounds, people) }))
+        .filter(match => match.article)
+        .sort((a, b) => b.article.fullTextEn.length - a.article.fullTextEn.length ||
+          Number(editorialPublishers.includes(b.secondary.publisher)) - Number(editorialPublishers.includes(a.secondary.publisher)));
+      for (const match of matchesForSource) yield { primary, ...match };
     }
+    if (results && !full()) {
+      for (const match of analyses(articles, results, rounds, teamNames, people, standings)) yield { ...match, analysis: true };
+    }
+  }
+  for (const { article, primary, secondary, analysis } of candidates()) {
+    const { code, round, subjects, titleZh, titleEn, fullTextZh, fullTextEn, sharedSource } = article;
+    if (used.has(primary.url) && !sharedSource) continue;
+    const topicKey = [new Date(primary.date).getUTCFullYear(), round, code, ...subjects.slice().sort()].join(':');
+    if (matches.has(topicKey) || seeds.some(row => row[7].round === round &&
+        row[7].subjects?.length === subjects.length && subjects.every(code => row[7].subjects.includes(code)) &&
+        (row[7].references ?? []).some(ref => ref.url === primary.url))) continue;
+    const immediate = currentFilled && !analysis && newThisWindow(primary.date);
+    const slot = immediate ? 0 : counts.findIndex(count => count < 5);
+    if (slot < 0) continue;
+    const availableAt = slot === 0 ? now : (number + slot) * interval;
+    const id = 'desk-' + hash(topicKey);
+    const references = [primary, secondary].flatMap(ref => [
+      { name: ref.publisher, url: ref.url },
+      ...(ref.syndicatedBody ? [{ name: ref.syndicatedPublisher, url: ref.syndicatedBody }] : []),
+    ]);
+    if (!hasEditorialSources(references)) continue;
+    const sources = references.map(ref => ref.name);
+    if (analysis && code !== 'post-season-test-pace') sources.push('F1 Results');
+    archive.articles[id] = {
+      item: [id, new Date(availableAt).toISOString(), titleEn, '', analysis ? '数据分析' : '原创报道', '', { title: titleZh },
+        { source: 'F1 发车线', round, subjects, editorial: 'original', topicKey, availableAt }],
+      note: { title: titleZh, fullTextZh, fullTextEn, sources, references },
+      refs: [primary, secondary].map(ref => ({ publisher: ref.publisher, url: ref.url })),
+    };
+    matches.add(topicKey);
+    used.add(primary.url);
+    counts[slot]++;
+    if (full() && (!currentFilled || analysis)) break;
   }
   return result();
 }

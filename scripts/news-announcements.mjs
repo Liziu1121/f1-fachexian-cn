@@ -54,8 +54,44 @@ export function announcement([primary, secondary], rounds, people) {
     ]);
   }
 
+  if (rounds['abu-dhabi'] && people.GLA && people.VER && /steiner/.test(title) &&
+      /involve/.test(reports[0]) && both(/\blambiase\b/, /\bverstappen\b/, /(?:signed off|final race|final time).{0,100}abu dhabi/) &&
+      secondary.publisher === 'F1' && /2016 spanish grand prix/.test(reports[1]) &&
+      /four consecutive world titles/.test(reports[1]) && /victory/.test(reports[1])) {
+    return article('engineer-partnership-retrospective', ['VER', 'GLA'], [
+      '从西班牙到阿布扎比，斯泰纳谈兰比亚塞如何与维斯塔潘共事',
+      '维斯塔潘和比赛工程师兰比亚塞在阿布扎比以一场胜利结束了合作。前哈斯车队领队斯泰纳把两人长期合作的一项关键归功于兰比亚塞让车手参与决策的能力。',
+      '两人的首次合作同样以胜利告终。2016 年西班牙大奖赛，维斯塔潘首次代表红牛出赛便夺冠。据 F1 官网回顾，此后他与兰比亚塞还连续四次拿下车手世界冠军。',
+    ], [
+      'Steiner on the working relationship behind Verstappen and Lambiase’s winning bookends',
+      'Max Verstappen and his race engineer Gianpiero Lambiase ended their partnership with a win in Abu Dhabi. Former Haas boss Guenther Steiner credits the engineer’s ability to involve his driver in decisions as a reason the partnership lasted.',
+      'Their first race together also ended in victory, on Verstappen’s Red Bull debut at the 2016 Spanish Grand Prix. Formula 1’s account traces the partnership through four consecutive drivers’ titles.',
+    ], 'abu-dhabi');
+  }
   const review = /\bright of review\b/;
+  // A verdict supersedes the hearing notice. Require a decision in both accounts,
+  // even when the newer report also recounts the original filing.
+  const rejected = /\brejected (?:a |the )?(?:right of review|petition)|\bright of review (?:is |was )?rejected|\bbid to overturn[^.!?]{1,140}unsuccessful|\blost its bid to overturn\b/;
+  if (round && people.NOR && /\b(?:norris|mclaren)\b/.test(title) &&
+      both(review, rejected, /\bnorris\b/, /\bmclaren\b/, /\b(?:five|5)[- ]second\b/)) {
+    const footage = both(/360.degree/, /new and relevant/, /(?:not significant|did not amount to significant)/,
+      /(?:was|been) available to/);
+    const standings = both(/\brussell\b/, /\b(?:fifth|p5)\b/, /red bull/, /third/);
+    if (!footage && !standings) return null;
+    return article('penalty-review-rejected', ['NOR'], [
+      `迈凯伦复核申请被驳回，诺里斯${zh}站五秒罚时维持`,
+      `${zh}大奖赛干事驳回了迈凯伦为诺里斯提出的复核申请。原有五秒罚时继续生效。`,
+      footage && '迈凯伦提交了车载 360 度影像。干事认可画面提供了与事件相关的新信息，但认为车队在原裁决时就能取得影像，内容也未达到足以影响裁决的程度。复核因此止步于证据审查。',
+      standings && '诺里斯与拉塞尔争夺第四名时受到这次处罚。诺里斯最终仍列第五，红牛保住了车队积分榜第三名。',
+    ].filter(Boolean), [
+      `McLaren’s review bid rejected as Norris’s five-second penalty stands in ${en}`,
+      `The stewards at the ${en} Grand Prix dismissed McLaren’s request to review Lando Norris’s five-second penalty. The original decision stands.`,
+      footage && 'McLaren submitted 360-degree onboard footage. The stewards found the material new and relevant, but it was available at the time of the original decision and did not meet the significance test. The petition failed at the admissibility stage.',
+      standings && 'The penalty came from the fight for fourth with George Russell. Norris keeps fifth in the classification and Red Bull retains third in the constructors’ standings.',
+    ].filter(Boolean), round);
+  }
   const filed = /\b(?:submitted|lodged|has received|formally requested)\b/;
+  if (reports.some(report => rejected.test(report))) return null;
   const hearing = days.find(day => both(new RegExp('\\bhearing\\b[^.!?]{0,160}\\b' + day.toLowerCase() + '\\b')));
   if (round && people.NOR && hearing && /\b(?:norris|mclaren)\b/.test(title) &&
       both(review, filed, /\bnorris\b/, /\bmclaren\b/, /\b(?:five|5)[- ]second\b/)) {

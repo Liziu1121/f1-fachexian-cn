@@ -1,6 +1,6 @@
 import { readFile, writeFile, rename, appendFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { editorialUrl, fillEdition, hasEditorialSources } from './editorial-desk.mjs';
+import { editorialUrl, fillEdition, hasEditorialSources, timelySource } from './editorial-desk.mjs';
 import { publisherHeadlines, xmlText } from './feeds.mjs';
 import { yahooSyndication } from './news-syndication.mjs';
 
@@ -8,6 +8,30 @@ const hour = 3600_000;
 const ignored = /\b(?:f1 academy|quiz|betting|schedule and how to watch|buy tickets)\b/i;
 const stop = new Set('the for and that with from this says after what why how was grand prix formula will day get could goes'.split(' '));
 const words = text => new Set((text.toLowerCase().match(/[a-z]{3,}/g) || []).filter(word => !stop.has(word)));
+
+// Keep the publisher stream independent from the bilingual article quota.
+export function mediaUpdates(rows, now = Date.now()) {
+  const selected = [], links = new Set();
+  for (const row of [...rows].sort((a, b) => Date.parse(b[1]) - Date.parse(a[1]))) {
+    const { source, url } = row[7] ?? {};
+    if (!editorialUrl(source, url) || !row[2] || ignored.test(row[2]) ||
+        /how to watch|live stream|odds|bet builder|formula [23]|indycar|indy 500/i.test(row[2]) ||
+        !(Date.parse(row[1]) <= now && Date.parse(row[1]) >= now - 72 * hour)) continue;
+    const path = canonicalPath(url);
+    const title = words(row[2]);
+    const review = /\b(?:right of review|overturn .{0,35}penalty)\b/i;
+    if (links.has(path) || selected.some(prior => {
+      const other = words(prior[2]);
+      const overlap = [...title].filter(word => other.has(word)).length;
+      return row[2] === prior[2] || (review.test(row[2]) && review.test(prior[2]) && overlap >= 2) ||
+        (overlap >= 3 && overlap >= 0.5 * Math.min(title.size, other.size));
+    })) continue;
+    links.add(path);
+    selected.push(row);
+    if (selected.length === 4) break;
+  }
+  return selected;
+}
 const plain = value => xmlText(String(value || '').replace(/<\/(?:p|li|h[1-6])>|<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
 
 function sourceBody(html, source) {
@@ -87,11 +111,52 @@ const sessionReport = /^\/en\/latest\/article\/(fp[123]|sprint-qualifying|qualif
 const codes = {
   fp1: 'fp1', fp2: 'fp2', fp3: 'fp3', 'sprint-qualifying': 'sq', qualifying: 'q', sprint: 'sprint', race: 'race',
 };
+
+// Actions caches can be evicted. Restore both the published topic keys and
+// unreleased slots from the same Pages deployment, preserving original dates.
+export function recoverOriginals(feed, notes) {
+  const articles = {};
+  for (const row of [...feed.items, ...(feed.scheduledItems ?? [])]) {
+    const [id, stamp, title, , kind, , zh, info] = row;
+    const note = notes[id];
+    if (!/^desk-[a-f0-9]{20}$/.test(id) || info?.editorial !== 'original' || !info.topicKey ||
+        !info.bodyRevision || note?.revision !== info.bodyRevision || info.availableAt !== Date.parse(stamp) ||
+        !title || !zh?.title || !note.fullTextZh?.length || !note.fullTextEn?.length ||
+        !hasEditorialSources(note.references)) continue;
+    const { source, round, subjects, editorial, topicKey, availableAt } = info;
+    articles[id] = {
+      item: [id, stamp, title, '', kind, '', zh, { source, round, subjects, editorial, topicKey, availableAt }],
+      note, refs: note.references.map(({ name, url }) => ({ publisher: name, url })),
+    };
+  }
+  return articles;
+}
+
+async function previousOriginals() {
+  const repository = process.env.GITHUB_REPOSITORY;
+  if (!repository || !/^[\w-]+\/[\w.-]+$/.test(repository)) return {};
+  const [owner, repo] = repository.split('/');
+  const get = async endpoint => {
+    const response = await fetch(`https://${owner}.github.io/${repo}/api/news/${endpoint}.json`,
+      { signal: AbortSignal.timeout(10000), redirect: 'error' });
+    if (!response.ok) throw new Error(endpoint + ' HTTP ' + response.status);
+    return response.json();
+  };
+  try {
+    const articles = recoverOriginals(...await Promise.all([get('latest'), get('generated')]));
+    console.log('Restored original articles from Pages: ' + Object.keys(articles).length);
+    return articles;
+  } catch (error) {
+    console.warn('::warning::Could not restore previous news edition: ' + error.message);
+    return {};
+  }
+}
+
 export async function sourceNews(rows, existingNotes, results, cacheDir, options, now = Date.now()) {
   const file = join(cacheDir, 'verified-source-news.json');
-  const archive = await readFile(file, 'utf8').then(JSON.parse, error => {
-    if (error.code !== 'ENOENT') throw error;
-    return { articles: {} };
+  const archive = await readFile(file, 'utf8').then(JSON.parse).catch(async error => {
+    if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
+    return { articles: await previousOriginals() };
   });
   const staged = await readFile(new URL('../content/editorial-staged.json', import.meta.url), 'utf8')
     .then(JSON.parse, error => {
@@ -107,7 +172,7 @@ export async function sourceNews(rows, existingNotes, results, cacheDir, options
     archive.articles[id] ??= entry;
   }
   const recent = rows.filter(row => editorialUrl(row[7]?.source, row[7]?.url) && !ignored.test(row[2]) &&
-    Date.parse(row[1]) <= now && Date.parse(row[1]) >= now - (row[7].source === 'F1' ? 168 : 96) * hour);
+    timelySource(row, now));
   const articles = recent.filter(row => row[7].source === 'F1');
   const supported = results.items.filter(row => results.notes[row[0]]?.classification)
     .sort((a, b) => Date.parse(b[1]) - Date.parse(a[1]));
@@ -192,7 +257,7 @@ export async function sourceNews(rows, existingNotes, results, cacheDir, options
       }
     }
   }
-  const edition = await fillEdition({ archive, media: recent, evidence, now, ...options });
+  const edition = await fillEdition({ archive, media: recent, evidence, now, results, ...options });
   await writeFile(file + '.tmp', JSON.stringify(archive) + '\n');
   await rename(file + '.tmp', file);
   const entries = Object.values(archive.articles).filter(entry => !entry.item[0].startsWith('original-') &&
@@ -201,9 +266,15 @@ export async function sourceNews(rows, existingNotes, results, cacheDir, options
   console.log(status);
   const intake = [...sourceChecks].map(([source, counts]) => source + ' · ' +
     [...counts].map(([label, count]) => label + ' ' + count).join(', '));
+  const queued = entries.filter(entry => entry.item[7].availableAt >= edition.nextStartsAt - 2 * hour);
+  const analyses = queued.filter(entry => entry.item[4] === '数据分析').length;
+  intake.push(`${recent.length} eligible headlines. Current and upcoming originals: ${queued.length - analyses} reports, ${analyses} analyses.`);
   for (const check of intake) console.log('Editorial intake: ' + check);
   if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY,
     '### 原创新闻\n\n' + [status, ...intake].join('\n\n') + '\n\n');
   if (edition.published < edition.target) console.warn('::warning::Editorial edition is short of five verified originals.');
+  if (Math.min(edition.preparedNext, edition.preparedLater) < edition.target) {
+    console.warn('::warning::Upcoming editions are short of verified originals. ' + status);
+  }
   return { edition, items: entries.map(entry => entry.item), notes: Object.fromEntries(entries.map(entry => [entry.item[0], entry.note])) };
 }
