@@ -53,7 +53,7 @@ function selectCalendar(page, key, listRoute) {
       qs('#fullCalendarLink').href = route('race', year, 'list');
       qs('#race .calendar-jumps a.text-link').href = official + '/en/racing/' + year;
     }
-    if (page === 'weekend') qs('#weekend .feature-head a').href = route('race', year, 'list');
+    if (page === 'weekend') qs('#weekendCalendarLink').href = route('race', year, 'list');
   }
   return selected;
 }
@@ -127,6 +127,9 @@ export function patchCalendar(app, html, replace) {
 `);
   edit('const officialResults = await api("results/" + k + "/" + s);',
     'const officialResults = upcomingRaces[k]&&!grid ? null : await api("results/" + k + "/" + s);');
+  // The season tabs are also links in the weekend header. Only retarget the list shortcut.
+  const shortcut = '<a class="text-link" href="#/race/list">完整赛历</a>';
+  html = replace(html, shortcut, shortcut.replace('<a ', '<a id="weekendCalendarLink" '), 'index.html');
   html = html.replaceAll('<i class="red-stripe" aria-hidden="true"></i> 2026 赛季', '<i class="red-stripe" aria-hidden="true"></i> 2027 赛季')
     .replace('查询 2026 赛历', '查询 2027 赛历').replace('aria-label="2026 赛季概况"', 'aria-label="2027 赛季概况"')
     .replace('id="nextName">拉斯维加斯大奖赛', 'id="nextName">巴林大奖赛').replace('11月22日 12:00', '3月14日 23:00')
