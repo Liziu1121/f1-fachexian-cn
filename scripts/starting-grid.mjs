@@ -51,12 +51,12 @@ export function patchStartingGrid(app, replace) {
 const json = path => readFile(path, 'utf8').then(JSON.parse).catch(() => null);
 const write = (path, value) => writeFile(path, JSON.stringify(value) + '\n');
 
-export async function buildStartingGrids(site, cacheDir, now = Date.now()) {
+export async function buildStartingGrids(site, cacheDir, now = Date.now(), additionalRounds = {}) {
   const source = await readFile(join(site, 'data.js'), 'utf8');
   const data = JSON.parse(source.match(/^window\.F1_DATA\s*=\s*(\{[^\r\n]+\});/m)?.[1] ?? '{}');
   const cachePath = join(cacheDir, 'starting-grids.json');
   const cache = await json(cachePath) ?? {};
-  const entries = Object.entries(data.races ?? {});
+  const entries = Object.entries({ ...data.races, ...additionalRounds });
   for (let start = 0; start < entries.length; start += 6) {
     await Promise.all(entries.slice(start, start + 6).map(async ([round, race]) => {
       const when = Date.parse(race.sessions.q);
@@ -65,7 +65,8 @@ export async function buildStartingGrids(site, cacheDir, now = Date.now()) {
       if (!Number.isFinite(when) || !Number.isInteger(year) || !/^\d+$/.test(race.id)) return;
       const dir = join(site, 'api', 'results', round);
       const file = join(dir, 'grid.json');
-      const source = `${origin}/en/results/${year}/races/${race.id}/${round}/starting-grid`;
+      const venue = round.replace(/^2027-/, '');
+      const source = `${origin}/en/results/${year}/races/${race.id}/${venue}/starting-grid`;
       const at = new Date(now).toISOString();
       const cacheKey = `${year}/${race.id}`;
       const stored = cache[cacheKey];

@@ -3,7 +3,8 @@ import { Script } from 'node:vm';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { archiveDelay, archiveDetails, circuitLayout, circuitLayoutKey, dashboardArchiveVersion, mirrorCalendar, openCalendar } from './live-data.mjs';
+import { archiveDelay, archiveDetails, circuitLayout, circuitLayoutKey, dashboardArchiveVersion, calendarSessions, mirrorCalendar, openCalendar } from './live-data.mjs';
+import { calendar, calendarTranslations, patchCalendar, mergeSchedule } from './calendar.mjs';
 import { fiaBulletins, liveNews } from './feeds.mjs';
 import { installPdfReader } from './pdf-runtime.mjs';
 import { regulations } from './edition.mjs';
@@ -69,7 +70,7 @@ async function installDashboard() {
   routes = replaceOnce(routes, '      case "form":', '      case "live":\n        window.F1_LIVE.show();\n        break;\n      case "form":', 'app.js');
   routes = replaceOnce(routes,
     'return photoBase+"c_fit,h_704/q_auto/v1740000001/common/f1/2026/track/2026track"+content.circuit[k][3]+"detailed.webp";',
-    'return window.F1_CIRCUIT_SECTORS.officialMap(k,2026);', 'app.js');
+    'return window.F1_CIRCUIT_SECTORS.officialMap(k,upcomingRaces[k]?2027:2026);', 'app.js');
   const trackLink = '">查看本站场次</a></div></div>\'';
   routes = replaceOnce(routes, trackLink + ';',
     trackLink + ' + window.F1_CIRCUIT_SECTORS.render(k,{diagram:true});', 'app.js');
@@ -81,8 +82,9 @@ async function installDashboard() {
   routes = routes.replace('  qs("#ruleFilter").addEventListener("input",()=>drawRules());', '')
     .replace('  qs("#fiaLink").href=content.fia;', '');
   routes = patchStartingGrid(patchChampionships(routes, replaceOnce), replaceOnce);
+  ({ app: routes, html } = patchCalendar(routes, html, replaceOnce));
   const localeAnchor = '比赛周末|Race Weekend\n';
-  const labels = replaceOnce(locale, localeAnchor, localeAnchor + translations + championshipTranslations, 'locale.js')
+  const labels = replaceOnce(locale, localeAnchor, localeAnchor + translations + championshipTranslations + calendarTranslations, 'locale.js')
     .replaceAll('规则速查|', '规则查询|');
 
   await Promise.all([
@@ -122,8 +124,7 @@ async function buildSnapshots(newsFeed) {
     try { return await openCalendar(value); }
     catch (error) { console.warn(`OpenF1 calendar ${value}: ${error.message}`); return []; }
   }))).flat();
-  const coveredYears = new Set(online.map(session => new Date(session.startsAt).getUTCFullYear()));
-  const schedule = [...online, ...bundled.filter(session => !coveredYears.has(new Date(session.startsAt).getUTCFullYear()))].sort(order);
+  const schedule = mergeSchedule(online, bundled, calendarSessions(calendar.rounds)).sort(order);
   const radioSources = radioCatalog(schedule, previous.radioSources, now);
 
   const stored = new Map(Object.entries(previous.archives ?? {}));
@@ -206,7 +207,7 @@ async function buildSnapshots(newsFeed) {
 await installDashboard();
 const [newsFeed] = await Promise.all([
   installContent({ root, site, cacheDir, replaceOnce }),
-  buildStartingGrids(site, cacheDir, now),
+  buildStartingGrids(site, cacheDir, now, calendar.rounds),
   regulations(site, cacheDir, new Date(now).getUTCFullYear()),
   installPdfReader(site, cacheDir),
 ]);

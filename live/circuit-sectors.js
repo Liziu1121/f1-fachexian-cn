@@ -48,6 +48,7 @@
   }
 
   function officialMap(key, year) {
+    if (year === 2027 && window.F1_DATA.races[key]?.map) return window.F1_DATA.races[key].map;
     const code = window.F1_CONTENT.circuit[key]?.[3];
     if (!code || !Number.isInteger(year)) return "";
     const officialImage = year === 2026 && window.F1_CONTENT_EXTRAS.sectors[key]?.officialImage;

@@ -41,8 +41,12 @@ const scheduleTypes = {
 export function mirrorCalendar(data) {
   const [, json] = data.match(/^window\.F1_DATA\s*=\s*(\{[^\r\n]+\});/m) ?? [];
   if (!json) throw new Error('Could not read the calendar from the mirrored data.js');
-  return Object.entries(JSON.parse(json).races).flatMap(([slug, race]) => {
-    const location = slug.replace(/(^|-)([a-z])/g, (_, separator, letter) => `${separator ? ' ' : ''}${letter.toUpperCase()}`);
+  return calendarSessions(JSON.parse(json).races);
+}
+
+export function calendarSessions(races) {
+  return Object.entries(races).flatMap(([slug, race]) => {
+    const location = slug.replace(/^2027-/, '').replace(/(^|-)([a-z])/g, (_, separator, letter) => `${separator ? ' ' : ''}${letter.toUpperCase()}`);
     return Object.entries(race.sessions).flatMap(([code, start]) => {
       const startsAt = Date.parse(start);
       if (!Object.hasOwn(scheduleTypes, code) || !Number.isFinite(startsAt)) return [];

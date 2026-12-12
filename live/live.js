@@ -39,6 +39,7 @@
   ]);
   const finishedStates = new Set(['Finished', 'Finalised', 'Ends']);
   const circuitTimeZones = {
+    'saudi-arabia': 'Asia/Riyadh', portugal: 'Europe/Lisbon', turkey: 'Europe/Istanbul',
     australia: 'Australia/Melbourne', china: 'Asia/Shanghai', japan: 'Asia/Tokyo',
     miami: 'America/New_York', canada: 'America/Toronto', monaco: 'Europe/Monaco',
     'barcelona-catalunya': 'Europe/Madrid', austria: 'Europe/Vienna', 'great-britain': 'Europe/London',
@@ -136,7 +137,7 @@
   }
 
   function circuitClock(session, now) {
-    const circuit = sessionCircuit(session)?.[0];
+    const circuit = sessionCircuit(session)?.[0]?.replace(/^2027-/, '');
     const timeZone = circuit === 'bahrain' && new Date(session.startsAt).getUTCFullYear() === 2026
       ? 'Asia/Kuala_Lumpur' : circuitTimeZones[circuit];
     const time = { hour: '2-digit', minute: '2-digit' };
