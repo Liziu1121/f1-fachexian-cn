@@ -80,6 +80,33 @@ test('season analysis requires matched drivers, reciprocal scores and official r
   assert.equal(run().length, 0);
 });
 
+test('a race analysis rejects incidental mentions and cross-checks the named driver and classification', () => {
+  const cast = { alpha: people.alpha, bravo: people.bravo };
+  const venues = { ...rounds };
+  const results = { items: [], notes: {} };
+  const rows = [['1', '', 'Bravo', 'Audi', '', '', '25'], ['2', '', 'Alpha', 'Audi', '', '+2.301s', '18']];
+  for (let i = 0; i < 5; i++) {
+    const round = i ? 'round' + i : 'qatar';
+    venues[round] ??= ['前站', 'Earlier'];
+    results.items.push(['report-' + round, new Date(now - (i + 1) * 86400000).toISOString(), '', '', '', '', {}, { round }]);
+    results.notes['report-' + round] = { classification: { en: { rows } } };
+  }
+  results.notes['report-qatar-q'] = { classification: { en: { rows } } };
+  const sources = [
+    { publisher: 'Sky Sports', url: skyUrl + 'pits', date, title: 'Alpha explains late pit stop', body: 'Alpha discusses race strategy at the Qatar Grand Prix.' },
+    { publisher: 'F1', url: f1Url + 'podium', date, title: 'Alpha reflects on Qatar podium', body: 'Alpha finished in second place after an extended first stint in Qatar.' },
+  ];
+  const stories = () => [...analyses(sources, results, venues, {}, cast, [])];
+  assert.match(stories()[0].article.fullTextZh.join(''), /90 分/);
+  sources[1].title = 'An auction after the Qatar Grand Prix';
+  assert.equal(stories().length, 0);
+  sources[1].title = 'Bravo on the Qatar Grand Prix';
+  assert.equal(stories().length, 0);
+  sources[1].title = 'Alpha after the Qatar Grand Prix';
+  sources[1].body = 'Alpha finished in eighth place in Qatar.';
+  assert.equal(stories().length, 0);
+});
+
 test('discovers a confirmed new team principal without a preconfigured name', () => {
   const sky = { publisher: 'Sky Sports', url: 'https://www.skysports.com/f1/news/williams-appointment',
     title: 'Williams appoint Morgan Rivers as team boss',

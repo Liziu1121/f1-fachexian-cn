@@ -118,8 +118,25 @@ function seasonReviews(sources, teams, people, standings, races, rounds) {
   return articles;
 }
 
-// Derive a rolling comparison from official classifications. Articles are
-// topical evidence only: never infer a grid position, diagnosis or quote.
+// Match a driver-specific race report and a corresponding F1 account. A
+// passing mention in an auction, photo feature or preview is insufficient.
+function raceEvidence(primary, official, name, rank, round, rounds) {
+  const position = new RegExp(`\\b(?:p${rank}|${rank}(?:st|nd|rd|th))\\b`);
+  const ordinal = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'][rank];
+  const lead = normalize(primary.title + ' ' + primary.body.slice(0, 400));
+  if (!/\b(?:triumph|won|victory|strategy|penultimate|post-race|pit ?stop|podium|finished)\b/.test(lead)) return;
+  for (const ref of official) {
+    if (!normalize(ref.title).split(/\W+/).includes(name)) continue;
+    const context = normalize(ref.body.slice(0, 1400));
+    if (!context.split(/\W+/).includes(name) || reportVenue([
+      { ...primary, body: primary.body.slice(0, 400) }, { ...ref, body: context },
+    ], rounds) !== round) continue;
+    const confirms = position.test(context) || (ordinal && new RegExp(`\\b${ordinal} (?:place|position)\\b`).test(context));
+    if (rank === 1 && /\b(?:triumph|won|victory)\b/.test(lead) && /\b(?:win|won|victory)\b/.test(context)) return ref;
+    if (confirms && /\b(?:pit|box|strategy|stint|tyres?|pass|overtake|podium|finished|classified|race)\b/.test(context)) return ref;
+  }
+}
+
 function* raceForm(sources, races, rounds, people, notes) {
   const recent = races.slice(0, 5);
   if (recent.length < 5) return;
@@ -127,10 +144,11 @@ function* raceForm(sources, races, rounds, people, notes) {
   const [zh, en] = rounds[round] ?? [];
   if (!zh) return;
   const postRace = sources.filter(ref => Date.parse(ref.date) >= Date.parse(stamp) &&
-    ref.date.startsWith(stamp.slice(0, 4)) && !/review|petition|test\b|ratings|predictions|preview/i.test(ref.title))
-    .map(ref => ({ ...ref, body: ref.body.slice(0, 700) }));
+    ref.date.startsWith(stamp.slice(0, 4)) &&
+    !/review|petition|test\b|ratings|rankings|prediction|preview|favourite|odds|betting|auction|photograph/i.test(ref.title));
+  const official = postRace.filter(ref => ref.publisher === 'F1');
   for (const primary of postRace) {
-    if (primary.publisher === 'F1' || !/victory|strategy|race|lap|pit ?stop|podium|finish/i.test(primary.body)) continue;
+    if (primary.publisher === 'F1') continue;
     const headline = normalize(primary.title).split(/\W+/);
     for (const [code, driver] of Object.entries(people)) {
       const name = family(driver.en);
@@ -139,9 +157,7 @@ function* raceForm(sources, races, rounds, people, notes) {
       const qualifying = result(notes['report-' + round + '-q']?.classification?.en?.rows, name);
       const history = recent.map(race => result(race.rows, name));
       if (!place(finish) || !place(qualifying) || history.some(row => points(row) === null)) continue;
-      const secondary = postRace.find(ref => ref.publisher === 'F1' &&
-        normalize(ref.body).split(/\W+/).includes(name) &&
-        reportVenue([primary, ref], rounds) === round);
+      const secondary = raceEvidence(primary, official, name, place(finish), round, rounds);
       if (!secondary) continue;
       const total = sum(history.map(points));
       const topThree = history.filter(row => place(row) && place(row) <= 3).length;
@@ -151,6 +167,11 @@ function* raceForm(sources, races, rounds, people, notes) {
       const partner = Object.values(people).find(person => family(person.en) === family(teammate[0][2]));
       if (!partner) continue;
       const combined = points(finish) + points(teammate[0]);
+      const raceGap = /^\+\d+\.\d+s$/.test(finish[5]) ? finish[5].slice(1, -1) : '';
+      const previous = history.slice(1).map(points);
+      const high = Math.max(...previous), low = Math.min(...previous);
+      const contextZh = raceGap ? `${driver.zh}最终落后冠军 ${raceGap} 秒。` : '';
+      const contextEn = raceGap ? `The gap to the winner was ${raceGap} seconds. ` : '';
       const titleZh = topThree >= 3 ? `${driver.zh}在${zh}${place(finish) === 1 ? '夺冠' : '获得第 ' + place(finish) + ' 名'}，近五站正赛 ${topThree} 次登台`
         : `${driver.zh}近五场正赛拿到 ${total} 分，${zh}站贡献 ${points(finish)} 分`;
       const titleEn = topThree >= 3 ? `P${place(finish)} in ${en} leaves ${driver.en} with ${topThree} podiums in five Grands Prix`
@@ -160,12 +181,12 @@ function* raceForm(sources, races, rounds, people, notes) {
         fullTextZh: [
           `${driver.zh}在${zh}大奖赛排位赛排名第 ${place(qualifying)}，正赛最终列第 ${place(finish)}，拿到 ${points(finish)} 分。队友${partner.zh}贡献 ${points(teammate[0])} 分，两人为车队带回 ${combined} 分。`,
           `从${rounds[recent.at(-1).round][0]}站到${zh}站，${driver.zh}的五场正赛得分依次为 ${history.map(points).reverse().join('、')}。其中 ${scoring} 场进入积分区，合计 ${total} 分，登上领奖台 ${topThree} 次。`,
-          `以上统计采用 F1 官方正赛最终排名，不含冲刺赛积分。排位成绩按排位赛榜单记录，发车位罚退不计入排位名次。`,
+          `${contextZh}此前四站单场最高 ${high} 分，最低 ${low} 分。上述得分按 F1 正赛最终成绩统计，不含冲刺赛。`,
         ],
         fullTextEn: [
           `${driver.en} qualified P${place(qualifying)} and was classified P${place(finish)} in the ${en} Grand Prix, scoring ${points(finish)} points. Team mate ${partner.en} added ${points(teammate[0])} for a combined ${combined}.`,
           `From the ${rounds[recent.at(-1).round][1]} Grand Prix through ${en}, the points sequence was ${history.map(points).reverse().join(', ')}. That makes ${total} points from ${scoring} scoring finishes and ${topThree} podiums across those five races.`,
-          'These figures use final Grand Prix classifications and exclude Sprint points. Qualifying positions are taken before any grid penalties.',
+          `${contextEn}In the four preceding Grands Prix the points haul ranged from ${low} to ${high}. The comparison uses final classifications and excludes Sprints.`,
         ],
       } };
     }

@@ -246,10 +246,32 @@ export function timelySource(row, now) {
   return age >= 0 && age <= (weekly ? 168 : 96) * hours;
 }
 
+function resultReferences(year, season) {
+  const base = `https://www.formula1.com/en/results/${year}/`;
+  return [{ name: 'F1 Results', url: base + 'races' },
+    ...(season ? [{ name: 'F1 Standings', url: base + 'drivers' }] : [])];
+}
+
 export async function fillEdition({ archive, media, evidence, rounds, people, seeds, now, results, standings = [] }) {
   const interval = 2 * hours;
   const number = Math.floor(now / interval);
   const nextStartsAt = (number + 1) * interval;
+  // Recheck queued drafts produced before driver-specific sourcing. Retain
+  // their slots only if the current evidence passes the stronger checks.
+  const recheck = new Map();
+  for (const [id, entry] of Object.entries(archive.articles)) {
+    const info = entry.item[7];
+    if (info?.topicKey?.includes(':season-head-to-head:') && !entry.note.references.some(ref => ref.name === 'F1 Results')) {
+      entry.note.references.push(...resultReferences(entry.item[1].slice(0, 4), true));
+      entry.note.sources = entry.note.references.map(ref => ref.name);
+      delete entry.note.revision;
+    }
+    if (info?.availableAt > now && info.topicKey?.includes(':five-race-form:') &&
+        !entry.note.references.some(ref => ref.name === 'F1 Results')) {
+      recheck.set(info.topicKey, Math.floor(info.availableAt / interval) - number);
+      delete archive.articles[id];
+    }
+  }
   const published = Object.values(archive.articles).filter(entry => entry.item[7]?.editorial === 'original' && entry.item[7].topicKey);
   // Ship two upcoming editions when enough stories are ready. Pages can then reveal them
   // at their release times even if the next scheduled GitHub run takes over two hours.
@@ -310,7 +332,8 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
         row[7].subjects?.length === subjects.length && subjects.every(code => row[7].subjects.includes(code)) &&
         (row[7].references ?? []).some(ref => ref.url === primary.url))) continue;
     const immediate = currentFilled && !analysis && newThisWindow(primary.date);
-    const slot = immediate ? 0 : counts.findIndex(count => count < 5);
+    const reserved = recheck.get(topicKey);
+    const slot = immediate ? 0 : (counts[reserved] < 5 ? reserved : counts.findIndex(count => count < 5));
     if (slot < 0) continue;
     const availableAt = slot === 0 ? now : (number + slot) * interval;
     const id = 'desk-' + hash(topicKey);
@@ -319,8 +342,10 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
       ...(ref.syndicatedBody ? [{ name: ref.syndicatedPublisher, url: ref.syndicatedBody }] : []),
     ]);
     if (!hasEditorialSources(references)) continue;
+    if (analysis && code !== 'post-season-test-pace') {
+      references.push(...resultReferences(primary.date.slice(0, 4), code === 'season-head-to-head'));
+    }
     const sources = references.map(ref => ref.name);
-    if (analysis && code !== 'post-season-test-pace') sources.push('F1 Results');
     archive.articles[id] = {
       item: [id, new Date(availableAt).toISOString(), titleEn, '', analysis ? '数据分析' : '原创报道', '', { title: titleZh },
         { source: 'F1 发车线', round, subjects, editorial: 'original', topicKey, availableAt }],

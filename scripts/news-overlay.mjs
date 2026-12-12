@@ -49,6 +49,14 @@ export function patchNews(js, replace) {
     '      mediaIds=feed.mediaIds;',
     '      changed.add("media");',
     '    }',
+    '    if (updateLead && Array.isArray(feed.scheduledItems) && Number.isFinite(feed.checked) && feed.checked>=newsExtras.feed.checked) {',
+    '      const ids=new Set([...feed.items,...feed.scheduledItems].map(row=>row[0]));',
+    '      for (const id of preparedOriginals.keys()) if (!ids.has(id)) {',
+    '        preparedOriginals.delete(id);',
+    '        newsById.get(id).availableAt=Infinity;',
+    '        changed.add(id);',
+    '      }',
+    '    }',
     '    const leadChanged=updateLead&&officialNewsLeadId!==feed.leadId;',
     '    if (updateLead) officialNewsLeadId=feed.leadId;',
     '    for (const [id,stamp,titleEn,summaryEn,kind,image,zh,info] of [...feed.items,...(feed.scheduledItems||[])]) {',
@@ -301,9 +309,14 @@ export function patchNews(js, replace) {
       const {title}=newsText(article,en);
       const body=newsBody(article,en);
       const visual=newsCover(article,1280,false,true);
-      const sources=newsExtras.notes[id]?.sources;
-      const attribution=sources?.length?
-        '<p class="news-attribution sub">'+(en?"Reporting checked against ":"核对来源 · ")+safe(sources.join(" · "))+'</p>':"";
+      const {sources,references}=newsExtras.notes[id]||{};
+      const credits=sources?.map(name=>{
+        const url=references?.find(ref=>ref.name===name)?.url;
+        const label=en?name:({"F1 Results":"F1 官方成绩","F1 Standings":"F1 官方积分榜"}[name]||name);
+        return url?.startsWith("https://")?sourceLink(url,label):safe(label);
+      });
+      const attribution=credits?.length?
+        '<p class="news-attribution sub">'+(en?"Reporting checked against ":"核对来源 · ")+credits.join(" · ")+'</p>':"";
       const context=newsSessions[article.id];
       const unavailable=en?"This report has no full text available on this site.":"此报道暂未提供可在本站刊登的全文。";
       detail.innerHTML='<button type="button" class="action news-back" data-news-entry="">'+(en?"Back to reports":"返回新闻列表")+'</button>'+
