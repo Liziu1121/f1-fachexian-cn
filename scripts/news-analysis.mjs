@@ -8,6 +8,25 @@ const result = (rows, name) => rows?.find(row => family(row[2]) === name);
 const place = row => row && /^[1-9]\d*$/.test(row[0]) ? Number(row[0]) : null;
 const points = row => row && /^\d+$/.test(row[6]) ? Number(row[6]) : null;
 
+// Only the two recurring statistical columns share a publication limit.
+// A penalty, race report or technical story may also mention points.
+export const comparisonGap = 12 * 3600_000;
+export function isComparison(topicKey) {
+  return /:(?:season-head-to-head|five-race-form):/.test(topicKey);
+}
+
+// Input is newest first. Keep published links intact and let search see every article.
+export function compactComparisons(items, gap) {
+  let newest = Infinity;
+  return items.filter(item => {
+    if (!item.scoreComparison) return true;
+    const at = Date.parse(item.stamp);
+    if (newest - at < gap) return false;
+    newest = at;
+    return true;
+  });
+}
+
 function* testPace(sources, rounds, people) {
   const reports = sources.filter(ref => /\btest(?:ing)?\b/i.test(ref.title) && /\bfastest\b/i.test(ref.title));
   for (const primary of reports.filter(ref => ref.publisher === 'Sky Sports')) {
@@ -97,7 +116,7 @@ function seasonReviews(sources, teams, people, standings, races, rounds) {
       : !gap ? `${teamEn} level on points after a ${score(gps)} race split`
       : `${leader.en} leads ${teamEn} by ${gap} points with a ${score(leader === a ? gps : gps.toReversed())} race split`;
     articles.push({ primary: sky, secondary: f1, article: {
-      code: 'season-head-to-head', round: 'season-review', subjects: [a.id, b.id], sharedSource: true,
+      code: 'season-head-to-head', round: 'season-review', subjects: [a.id, b.id],
       titleZh, titleEn,
       fullTextZh: [
         `${year} 赛季，${a.zh}和${b.zh}在车手积分榜上分别拿到 ${a.p} 分和 ${b.p} 分。两人在${teamZh}搭档的 ${together.length} 站比赛中，F1 官方记录的排位赛交手比分为 ${score(quali)}，正赛为 ${score(gps)}。`,

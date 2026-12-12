@@ -107,6 +107,7 @@ async function officialHeadlines(feed) {
   const { items } = feed ?? await originalData('news/latest');
   const links = feed ? new Map() : await officialNewsLinks('latest').catch(() => new Map());
   return (items ?? []).flatMap(([id, stamp, title, summary, , , zh, info]) => {
+    if (info?.scoreComparison) return [];
     const date = Date.parse(stamp);
     const url = info?.url ?? links.get(id) ?? officialArticleUrl(id);
     const onSite = info?.onSite === true;

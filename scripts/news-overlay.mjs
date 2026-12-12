@@ -1,3 +1,5 @@
+import { compactComparisons, comparisonGap } from './news-analysis.mjs';
+
 export function patchNews(js, replace) {
   const edit = (from, to) => { js = replace(js, from, to); };
   edit('  const newsReports=window.F1_NEWS_REPORTS;',
@@ -69,6 +71,7 @@ export function patchNews(js, replace) {
     '        changed.add(id);',
     '      }',
     '      if (info?.source) article.source=info.source;',
+    '      if (info?.scoreComparison && !article.scoreComparison) { article.scoreComparison=true; changed.add(id); }',
     '      if (Number.isFinite(info?.availableAt)) {',
     '        article.availableAt=info.availableAt;',
     '        if (article.availableAt>Date.now()) preparedOriginals.set(id,article.availableAt);',
@@ -241,11 +244,15 @@ export function patchNews(js, replace) {
   }
 
 ` + js.slice(archiveStart);
+  edit('  function drawNewsArchive() {', `  ${compactComparisons}\n\n  function drawNewsArchive() {`);
   edit('    const bodyOnly=qs("#newsBodyOnly").checked;\n', '');
   edit('    const items=newsArchive.filter(item=>(!bodyOnly||hasNewsBody(item))&&', [
     '    const readable=newsArchive.filter(item=>hasNewsBody(item));',
-    '    const items=readable.filter(item=>',
+    '    const matches=readable.filter(item=>',
   ].join('\n'));
+  edit('    const pageCount=Math.max(1,Math.ceil(items.length/newsPageSize));',
+    `    const items=query.length||qs("#newsAllComparisons").checked?matches:compactComparisons(matches,${comparisonGap});
+    const pageCount=Math.max(1,Math.ceil(items.length/newsPageSize));`);
   edit('[item.title,item.summary,item.titleEn,item.summaryEn,item.kind].some(value=>value?.toLowerCase().includes(word))',
     '[item.title,item.summary,item.titleEn,item.summaryEn,item.kind,item.source,...(newsExtras.notes[item.id]?.fullTextZh||[]),'+
     '...(newsExtras.notes[item.id]?.fullTextEn||[])].some(value=>value?.toLowerCase().includes(word))');
@@ -298,7 +305,7 @@ export function patchNews(js, replace) {
   if (archiveBodyEnd < 0) throw new Error('News archive count integration point unavailable');
   js = js.slice(0, archiveBodyStart) + js.slice(archiveBodyStart, archiveBodyEnd)
     .replaceAll('newsArchive.length', 'readable.length') + js.slice(archiveBodyEnd);
-  edit('["#newsSearch","input"],["#newsBodyOnly","change"]', '["#newsSearch","input"]');
+  edit('["#newsBodyOnly","change"]', '["#newsAllComparisons","change"]');
   edit('    const article=newsById.get(id);\n    const index=qs("#newsIndex")',
     '    const candidate=newsById.get(id);\n    const article=candidate&&hasNewsBody(candidate)?candidate:null;\n    const index=qs("#newsIndex")');
   const detailStart = js.indexOf('    if(article){', js.indexOf('  function drawNews(id)'));
@@ -337,7 +344,7 @@ export function patchNews(js, replace) {
     location.hash="#/news"+(id?"/"+encodeURIComponent(id):"");
   });\n`;
   edit('      .filter(item=>(item.title||item.titleEn)&&Date.parse(item.stamp)<=now+300000&&',
-    '      .filter(item=>hasNewsBody(item)&&(item.title||item.titleEn)&&Date.parse(item.stamp)<=now+300000&&');
+    '      .filter(item=>!item.scoreComparison&&hasNewsBody(item)&&(item.title||item.titleEn)&&Date.parse(item.stamp)<=now+300000&&');
   edit('    const lead=recent.find(item=>item.id===officialNewsLeadId)||',
     '    const lead=recent.find(item=>item.breaking&&now-Date.parse(item.stamp)<2*3600000)||recent[0]||');
   edit(`<li><a class="text-link" href="'+route("news",article.id)+'">'+safe(article.title)+'</a></li>`,

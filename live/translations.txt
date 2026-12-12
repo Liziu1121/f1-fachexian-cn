@@ -1,4 +1,5 @@
 比赛实况|Live Centre
+显示全部对比稿|Show all comparisons
 F1 官方计时|Official F1 Live Timing
 正在读取实况|Loading live centre
 计时与赛况|Timing and track updates

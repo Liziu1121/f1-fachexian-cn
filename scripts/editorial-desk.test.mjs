@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { corroboratedArticle, fillEdition, hasEditorialSources } from './editorial-desk.mjs';
 import { mediaUpdates, recoverOriginals, syndicatedMotorsportLinks } from './source-news.mjs';
-import { analyses } from './news-analysis.mjs';
+import { analyses, compactComparisons, comparisonGap, isComparison } from './news-analysis.mjs';
 
 const rounds = { qatar: ['卡塔尔', 'Qatar'] };
 const people = Object.fromEntries(['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf']
@@ -78,6 +78,49 @@ test('season analysis requires matched drivers, reciprocal scores and official r
   standings[0][4] = '25';
   sources[0].body = sources[0].body.replace('18-25', '18-20');
   assert.equal(run().length, 0);
+});
+
+test('a single season table cannot supply multiple team comparisons across rebuilds', async () => {
+  const sky = { publisher: 'Sky Sports', url: skyUrl + 'ratings', date, title: '2026 Driver Ratings',
+    body: ['Alpha', 'Bravo', 'Charlie', 'Delta'].map((name, i) =>
+      name + ', Ferrari - 9/10 Qualifying vs team-mate: ' + (i % 2 ? '0-1 / Points vs team-mate: 18-25' : '1-0 / Points vs team-mate: 25-18')).join(' ') };
+  const official = { publisher: 'F1', url: f1Url + 'comparison', date, title: '2026 Qualifying and race head-to-heads',
+    body: 'Season over. Qualifying: Alpha 1-0 Bravo Race: Alpha 1-0 Bravo Qualifying: Charlie 1-0 Delta Race: Charlie 1-0 Delta' };
+  const names = ['Alpha', 'Bravo', 'Charlie', 'Delta'];
+  const cast = Object.fromEntries(names.map(name => [name, { en: name, zh: name, team: 'ferrari' }]));
+  const rows = names.map((name, i) => [String(i + 1), '', name, 'Ferrari', '', '', i % 2 ? '18' : '25']);
+  const standings = rows.map(row => [row[0], row[2], '', row[3], row[6]]);
+  const results = { items: [['report-qatar', date, '', '', '', '', {}, { round: 'qatar' }]],
+    notes: { 'report-qatar': { classification: { en: { rows } } } } };
+  const archive = { articles: {} };
+  const refs = [sky, official];
+  assert.equal([...analyses(refs, results, rounds, { ferrari: ['法拉利', 'Ferrari'] }, cast, standings)].length, 2);
+  const options = { archive, results, rounds, people: cast, standings, seeds: [], now,
+    media: refs.map(headline), evidence: row => refs.find(ref => ref.url === row[7].url) };
+  assert.equal((await fillEdition(options)).published, 1);
+  await fillEdition({ ...options, now: now + comparisonGap });
+  assert.equal(Object.keys(archive.articles).length, 1);
+});
+
+test('old copies remain searchable while queued comparisons share a rolling twelve-hour limit', async () => {
+  const entry = (id, at, code) => ({
+    item: [id, new Date(at).toISOString(), '', '', '', '', {}, {
+      availableAt: at, topicKey: '2026:qatar:' + code + ':' + id, editorial: 'original' }],
+    note: { references: [{ name: 'F1 Results' }], raceEvidenceChecked: true }, refs: [{ url: skyUrl + id }],
+  });
+  const archive = { articles: {
+    past: entry('past', now - 3600_000, 'five-race-form'),
+    latest: entry('latest', now, 'season-head-to-head'),
+    queued: entry('queued', now + 7200_000, 'five-race-form'),
+    report: entry('report', now + 7200_000, 'penalty-review-rejected'),
+    later: entry('later', now + 12 * 3600_000, 'five-race-form'),
+  } };
+  await fillEdition({ archive, now, seeds: [], media: [] });
+  assert.deepEqual(Object.keys(archive.articles), ['past', 'latest', 'report', 'later']);
+  const items = Object.values(archive.articles).reverse().map(({ item }) =>
+    ({ id: item[0], stamp: item[1], scoreComparison: isComparison(item[7].topicKey) }));
+  assert.deepEqual(compactComparisons(items, comparisonGap).map(item => item.id), ['later', 'report', 'latest']);
+  assert.equal(items.length, 4);
 });
 
 test('a race analysis rejects incidental mentions and cross-checks the named driver and classification', () => {

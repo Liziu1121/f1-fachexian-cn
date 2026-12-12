@@ -8,6 +8,7 @@ import { biliAccount, biliId, latestBilibili } from './bilibili-feed.mjs';
 import { recentDouyin } from './douyin-feed.mjs';
 import { writeReports } from './newsroom.mjs';
 import { patchNews } from './news-overlay.mjs';
+import { isComparison } from './news-analysis.mjs';
 import { editorialPhotos, newsImages, newsPhotoCatalog } from './news-images.mjs';
 import { sourceReports } from './source-reports.mjs';
 import { mediaUpdates, sourceNews } from './source-news.mjs';
@@ -319,7 +320,8 @@ export async function installContent({ root, site, cacheDir, replaceOnce }) {
     const versioned = { ...note, revision: bodyRevision };
     publishedNotes[row[0]] = versioned;
     notes[row[0]] = versioned;
-    return [...row.slice(0, 7), { ...row[7], onSite, bodyRevision }];
+    return [...row.slice(0, 7), { ...row[7], onSite, bodyRevision,
+      ...(isComparison(row[7].topicKey) ? { scoreComparison: true } : {}) }];
   }).sort((a, b) => Date.parse(b[1]) - Date.parse(a[1]));
   const storyUrls = originalItems.filter(row => row[7].onSite).slice(0, 30)
     .flatMap(row => publishedNotes[row[0]].references?.map(ref => ref.url) ?? []);
@@ -327,11 +329,11 @@ export async function installContent({ root, site, cacheDir, replaceOnce }) {
   const images = newsImages(originalItems, notes, media, photoCatalog, photoEvidence);
   const now = Date.now();
   const available = row => !(row[7].availableAt > now);
+  const leadCandidates = originalItems.filter(row => row[7].onSite && available(row) && !row[7].scoreComparison);
   const feed = { ...externalNews, editorialEdition: desk.edition, mediaIds,
     items: images.filter(available), scheduledItems: images.filter(row => !available(row)),
-    leadId: originalItems.find(row => row[7].onSite && row[7].breaking && now - Date.parse(row[1]) < 2 * 3600_000)?.[0] ??
-      originalItems.find(row => row[7].onSite && available(row) && !row[0].startsWith('fia-'))?.[0] ??
-      originalItems.find(row => row[7].onSite && available(row))?.[0] };
+    leadId: leadCandidates.find(row => row[7].breaking && now - Date.parse(row[1]) < 2 * 3600_000)?.[0] ??
+      leadCandidates.find(row => !row[0].startsWith('fia-'))?.[0] ?? leadCandidates[0]?.[0] };
   for (const row of images.filter(row => row[7].onSite)) {
     const info = row[7];
     if (info.editorial === 'original' && !hasEditorialSources(publishedNotes[row[0]].references)) {

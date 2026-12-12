@@ -4,7 +4,7 @@ import { weekendCoverage } from './news-weekend-coverage.mjs';
 import { raceFollowup } from './news-race-followups.mjs';
 import { announcement, announcementHeadline } from './news-announcements.mjs';
 import { confirmedDevelopment, developmentHeadline } from './news-confirmed-developments.mjs';
-import { analyses, tableHeadline } from './news-analysis.mjs';
+import { analyses, comparisonGap, isComparison, tableHeadline } from './news-analysis.mjs';
 
 export const editorialPublishers = ['Sky Sports', 'Motorsport.com'];
 
@@ -271,6 +271,23 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
       delete archive.articles[id];
     }
   }
+  // Check previously scheduled editions too, including those restored from Pages.
+  // Never withdraw an already released report.
+  const comparisonTimes = seeds.filter(row => isComparison(row[7].topicKey)).map(row => Date.parse(row[1]));
+  const tooClose = at => comparisonTimes.some(time => Math.abs(at - time) < comparisonGap);
+  const tables = new Set();
+  const comparisons = Object.values(archive.articles).filter(entry => isComparison(entry.item[7]?.topicKey))
+    .sort((a, b) => Date.parse(a.item[1]) - Date.parse(b.item[1]));
+  for (const { item, refs } of comparisons) {
+    const at = Date.parse(item[1]);
+    const table = item[7].topicKey.includes(':season-head-to-head:') && refs[0]?.url;
+    if (at > now && (tooClose(at) || (table && tables.has(table)))) {
+      delete archive.articles[item[0]];
+      continue;
+    }
+    comparisonTimes.push(at);
+    if (table) tables.add(table);
+  }
   const published = Object.values(archive.articles).filter(entry => entry.item[7]?.editorial === 'original' && entry.item[7].topicKey);
   // Ship two upcoming editions when enough stories are ready. Pages can then reveal them
   // at their release times even if the next scheduled GitHub run takes over two hours.
@@ -287,8 +304,8 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
     (!excluded.test(row[2]) || tableHeadline.test(row[2])));
   const pool = Object.fromEntries(sourcePublishers.map(name => {
     const rows = recent.filter(row => row[7].source === name);
-    const priority = row => tableHeadline.test(row[2]) || announcementHeadline.test(row[2]) || developmentHeadline.test(row[2]);
-    const announcements = rows.filter(priority).sort((a,b) => Number(tableHeadline.test(b[2])) - Number(tableHeadline.test(a[2])));
+    const priority = row => announcementHeadline.test(row[2]) || developmentHeadline.test(row[2]);
+    const announcements = rows.filter(priority);
     const regular = rows.filter(row => !priority(row));
     return [name, [...announcements.slice(0, 12), ...regular, ...announcements.slice(12)].slice(0, name === 'F1' ? 56 : 40)];
   }));
@@ -335,6 +352,8 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
     const slot = immediate ? 0 : (counts[reserved] < 5 ? reserved : counts.findIndex(count => count < 5));
     if (slot < 0) continue;
     const availableAt = slot === 0 ? now : (number + slot) * interval;
+    const comparison = isComparison(topicKey);
+    if (comparison && tooClose(availableAt)) continue;
     const id = 'desk-' + hash(topicKey);
     const references = [primary, secondary].flatMap(ref => [
       { name: ref.publisher, url: ref.url },
@@ -353,6 +372,7 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
       refs: [primary, secondary].map(ref => ({ publisher: ref.publisher, url: ref.url })),
     };
     matches.add(topicKey);
+    if (comparison) comparisonTimes.push(availableAt);
     used.add(primary.url);
     counts[slot]++;
     if (full() && (!currentFilled || analysis)) break;
