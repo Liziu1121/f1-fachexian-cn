@@ -266,8 +266,7 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
       entry.note.sources = entry.note.references.map(ref => ref.name);
       delete entry.note.revision;
     }
-    if (info?.availableAt > now && info.topicKey?.includes(':five-race-form:') &&
-        !entry.note.references.some(ref => ref.name === 'F1 Results')) {
+    if (info?.availableAt > now && info.topicKey?.includes(':five-race-form:') && !entry.note.raceEvidenceChecked) {
       recheck.set(info.topicKey, Math.floor(info.availableAt / interval) - number);
       delete archive.articles[id];
     }
@@ -349,7 +348,8 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
     archive.articles[id] = {
       item: [id, new Date(availableAt).toISOString(), titleEn, '', analysis ? '数据分析' : '原创报道', '', { title: titleZh },
         { source: 'F1 发车线', round, subjects, editorial: 'original', topicKey, availableAt }],
-      note: { title: titleZh, fullTextZh, fullTextEn, sources, references },
+      note: { title: titleZh, fullTextZh, fullTextEn, sources, references,
+        ...(code === 'five-race-form' ? { raceEvidenceChecked: true } : {}) },
       refs: [primary, secondary].map(ref => ({ publisher: ref.publisher, url: ref.url })),
     };
     matches.add(topicKey);

@@ -98,6 +98,10 @@ test('a race analysis rejects incidental mentions and cross-checks the named dri
   ];
   const stories = () => [...analyses(sources, results, venues, {}, cast, [])];
   assert.match(stories()[0].article.fullTextZh.join(''), /90 分/);
+  const report = sources[0].body;
+  sources[0].body = 'On the post-race show after the Qatar Grand Prix, a pundit named Alpha’s victory in Spain as his highlight of the season.';
+  assert.equal(stories().length, 0);
+  sources[0].body = report;
   sources[1].title = 'An auction after the Qatar Grand Prix';
   assert.equal(stories().length, 0);
   sources[1].title = 'Bravo on the Qatar Grand Prix';

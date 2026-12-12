@@ -123,8 +123,11 @@ function seasonReviews(sources, teams, people, standings, races, rounds) {
 function raceEvidence(primary, official, name, rank, round, rounds) {
   const position = new RegExp(`\\b(?:p${rank}|${rank}(?:st|nd|rd|th))\\b`);
   const ordinal = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'][rank];
-  const lead = normalize(primary.title + ' ' + primary.body.slice(0, 400));
-  if (!/\b(?:triumph|won|victory|strategy|penultimate|post-race|pit ?stop|podium|finished)\b/.test(lead)) return;
+  // The venue can also be where a pundit discusses a completely different
+  // event. Require racing action in the lead, not just a post-race interview.
+  const lead = normalize(primary.body.slice(0, 400));
+  if (/\b(?:post.race show|highlight of the|memories of|looking back at)\b/.test(lead) ||
+      !/\b(?:triumph|won|victory|strategy|penultimate|pit ?stops?|podium|finished|virtual safety car|vsc)\b/.test(lead)) return;
   for (const ref of official) {
     if (!normalize(ref.title).split(/\W+/).includes(name)) continue;
     const context = normalize(ref.body.slice(0, 1400));
@@ -147,6 +150,8 @@ function* raceForm(sources, races, rounds, people, notes) {
     ref.date.startsWith(stamp.slice(0, 4)) &&
     !/review|petition|test\b|ratings|rankings|prediction|preview|favourite|odds|betting|auction|photograph/i.test(ref.title));
   const official = postRace.filter(ref => ref.publisher === 'F1');
+  const atVenue = ref => normalize(ref.title).includes(normalize(en)) || normalize(ref.title).includes(round.replaceAll('-', ' '));
+  postRace.sort((a, b) => Number(atVenue(b)) - Number(atVenue(a)));
   for (const primary of postRace) {
     if (primary.publisher === 'F1') continue;
     const headline = normalize(primary.title).split(/\W+/);
