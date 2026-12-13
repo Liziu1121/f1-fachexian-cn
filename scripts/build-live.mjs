@@ -1,3 +1,4 @@
+import { patchTransition } from './page-transition.mjs';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { Script } from 'node:vm';
 import { createHash } from 'node:crypto';
@@ -84,6 +85,7 @@ async function installDashboard() {
     .replace('  qs("#fiaLink").href=content.fia;', '');
   routes = patchStartingGrid(patchChampionships(routes, replaceOnce), replaceOnce);
   ({ app: routes, html } = patchCalendar(routes, html, replaceOnce));
+  ({ app: routes, html } = patchTransition(routes, html, replaceOnce));
   const localeAnchor = '比赛周末|Race Weekend\n';
   const labels = replaceOnce(locale, localeAnchor, localeAnchor + translations + championshipTranslations + calendarTranslations, 'locale.js')
     .replaceAll('规则速查|', '规则查询|');
