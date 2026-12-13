@@ -1,3 +1,115 @@
 @media (max-width: 800px), (max-width: 1000px) and (max-height: 540px) and (pointer: coarse) {
   #home .hero-bg .hero-reel-image { object-position: center; }
 }
+
+.round-card,.apex-line,.scene-index,.scene-blade {display:none}
+@media(prefers-reduced-motion:no-preference){
+  .hero-scroll.scrub {position:relative;padding-bottom:0; margin-bottom:0; height:calc(100svh - var(--mast) + 84vh)}
+  .scrub .hero {position:sticky;top:var(--mast);min-height:calc(100svh - var(--mast));background:var(--bg)}
+  .scrub .hero-bg {will-change:transform,clip-path}
+  .scrub .round-card {position:absolute;display:flex;flex-direction:column;align-items:start;justify-content:center;
+    top:8%;left:5%;height:73%;width:36%;color:var(--ink);opacity:0}
+  .round-no {font:italic 950 clamp(120px,21vw,340px)/.86 var(--mono);letter-spacing:-.09em;
+    color:transparent;-webkit-text-stroke:1.5px var(--red);margin:0 0 .12em -.06em}
+  .round-card small {font-weight:800;display:flex;align-items:center;gap:10px;color:var(--red-text)}
+  .round-card small:before {content:"";width:2.6em;height:.2em;transform:skew(-27deg);background:var(--red)}
+  .round-card strong {font-size:clamp(28px,4.8vw,97px);line-height:1.1;letter-spacing:-.06em;margin:.15em 0 .28em;overflow-wrap:anywhere}
+  .round-card em,.round-card time {font-style:normal;line-height:1.45;color:var(--muted)}
+  .scrub .apex-line {display:block;position:absolute;pointer-events:none;inset:auto 0 0;width:100%;height:27%;overflow:visible}
+  .apex-line path {stroke:var(--red);stroke-width:3.8;stroke-dasharray:1;stroke-dashoffset:1;fill:none}
+  .apex-line circle {fill:var(--ink);stroke:var(--red);stroke-width:4}
+  .motion-enabled .scene-index {display:flex;align-items:baseline;gap:.4em;position:absolute;right:4vw;top:4%;
+    font:italic 900 clamp(30px,5vw,96px)/1 var(--mono);letter-spacing:-.05em;color:var(--ink);text-shadow:0 2px 15px #0009;z-index:1}
+  .scene-index span {font-size:.32em;letter-spacing:.05em}
+  .scene-index b:before {content:"";display:inline-block;width:.12em;height:.74em;background:var(--red);transform:skew(-20deg);margin-right:.23em}
+  .motion-enabled .scene-blade {display:block;position:absolute;inset:0 auto 0 0;width:100%;background:var(--red);opacity:0;
+    clip-path:polygon(10% 0,calc(10% + max(4px,.8vw)) 0,max(4px,.8vw) 100%,0 100%)}
+  .motion-enabled .flow-step {align-items:center}
+  .motion-enabled .flow-copy {will-change:transform,opacity;padding-block:0}
+  .flow-stage::after {background:linear-gradient(90deg,#09090bbd,transparent 70%),linear-gradient(0deg,#09090b9c,transparent 55%)}
+  .flow-copy :is(h2,h3) {text-shadow:0 4px 15px #0006;width:fit-content;position:relative;
+    clip-path:inset(-.12em var(--shutter,-.15em) -.12em -.08em)}
+  .flow-copy :is(h2,h3):after {content:"";position:absolute;inset:0 -.08em;background:var(--ice);
+    clip-path:inset(0 0 0 var(--cut,100%))}
+  .flow-copy :is(p,.editorial-stats,.action) {translate:0 var(--lift,0);opacity:var(--detail,1)}
+  .flow-copy:focus-within {--detail:1!important;--lift:0px!important;--shutter:-.15em!important;--cut:100%!important}
+  .scrub .hero::before {content:"";position:absolute;inset:0;pointer-events:none;z-index:-2;
+    background:repeating-radial-gradient(ellipse 65% 80% at 90% -4%,transparent 0 34px,#9dd9fc0d 35px,transparent 36px 52px),
+      radial-gradient(ellipse at 63% 0%,#1c2b3b,transparent 70%)}
+  .flow-copy p {text-shadow:0 1px 5px black}
+  .flow-copy .action:focus-visible {outline-color:white}
+  .crossed {animation:apex-up .78s cubic-bezier(.18,.74,.21,1) backwards}
+  :is(.news-card,.grid-car,.video-card,.season-honours>a).crossed:nth-child(3n+2){animation-delay:75ms}
+  :is(.news-card,.grid-car,.video-card).crossed:nth-child(3n){animation-delay:140ms}
+  :is(.news-card.crossed .news-visual,.story-image.crossed,.news-detail figure.crossed) img {animation:apex-photo 1.2s cubic-bezier(.17,.82,.24,1) backwards}
+  .chapter-block-head h2.crossed {position:relative;animation:apex-type .65s cubic-bezier(.64,0,.17,1) both}
+  .chapter-block-head h2.crossed:after {content:"";position:absolute;inset:0;background:var(--red);animation:apex-wipe .8s cubic-bezier(.56,0,.23,1) both}
+  @keyframes apex-up {from {opacity:0;translate:0 38px} to {opacity:1;translate:0 0}}
+  @keyframes apex-photo {from {scale:1.11} to {scale:1}}
+  @keyframes apex-type {from {clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 -3% 0 0)}}
+  @keyframes apex-wipe {0%,34%{clip-path:inset(0)}100%{clip-path:inset(0 0 0 100%)}}
+}
+@media(prefers-reduced-motion:no-preference) and (max-width:760px) {
+  .scrub .round-card {left:6%;top:55%;height:40%;width:88%;padding-left:0}
+  .round-no {position:absolute;top:-10%;right:1%;font-size:27vw;opacity:.64;z-index:-1}
+  .round-card strong {font-size:min(9vw,5.8vh);width:75%}
+  .round-card em,.round-card time {font-size:.88rem}
+  .scrub .apex-line {bottom:39%;height:17%}
+  .flow-stage::after {background:linear-gradient(0deg,#09090bba,transparent 90%)}
+  .motion-enabled .flow-copy {margin-top:min(28vh,47vw)}
+}
+@media(prefers-reduced-motion:no-preference) and (max-height:570px) {
+  .round-no {font-size:20vh}
+  .round-card strong {font-size:5.5vh}
+  .scrub .round-card {font-size:13px}
+}
+
+/* Keep the signature red for actions and use cooler tones for timing data. */
+:root {
+  --bg:#090b10; --graphite:#10141c; --panel:#161b25; --panel-soft:#202837;
+  --line:#303b4b; --muted:#bdc8d7; --ink:#f6f8fc; --ice:#a3d8ef;
+}
+.top {background:rgb(14 18 25 / 94%);border-bottom-color:var(--line)}
+.foot,footer {background:var(--graphite)}
+#home .circuit-console,#home .timing {border-color:var(--line);background:linear-gradient(112deg,#151d28,#10141c 75%)}
+#visitorClock,#trackClock,.timing-clock b,.round-card time,.scene-index span,.news-card .race-kicker {color:var(--ice)}
+.action.hero-primary {color:var(--ink)}
+.eyebrow .red-stripe {color:var(--red)}
+.tab[aria-selected="true"],.tab[aria-current="page"] {color:var(--ice);background:#1d3040;border-color:#4a657a}
+#grid-ignition {display:none}
+@media(prefers-reduced-motion:no-preference){
+  #grid-ignition {position:fixed;inset:0;z-index:201;display:grid;place-items:center;pointer-events:none;
+    color:var(--ink);background:var(--red);animation:ignition-safe 230ms 3250ms both}
+  #grid-ignition svg {width:clamp(138px,15vw,260px);height:auto;overflow:visible}
+  #grid-ignition svg g {transform-origin:50px 44px;animation:ignite-orbit 1.6s cubic-bezier(.44,.11,.49,.91) infinite}
+  .ignite-mark {animation:ignite-draw 1.2s cubic-bezier(.33,0,.18,1) both infinite alternate}
+  .ignite-caption {position:absolute;bottom:6svh;color:var(--bg);font:900 11px var(--mono);letter-spacing:.2em}
+  .ignite-caption:after {content:"";display:block;margin-top:10px;height:2px;background:var(--bg);transform-origin:left;animation:ignite-meter 1s ease-in-out alternate infinite}
+  @keyframes ignition-safe {to{opacity:0;visibility:hidden}}
+  @keyframes ignite-orbit {from{transform:rotate(-208deg)}to{transform:rotate(152deg)}}
+  @keyframes ignite-draw {0%{clip-path:inset(0 96% 0 0)}65%,100%{clip-path:inset(0)}}
+  @keyframes ignite-meter {from{transform:scaleX(.08)}to{transform:scaleX(1)}}
+}
+
+@media(max-width:560px) {
+  html[lang="en"] .top-inner .brand b {font-size:clamp(11px,3.45vw,17px);white-space:normal;line-height:1.02}
+  html[lang="en"] .top-inner .brand {gap:5px;min-width:0}
+  html[lang="en"] .top-inner .brand .grid-mark {width:27px}
+  .scrub .round-no {top:6%;font-size:22vw}
+}
+.flow-copy:focus-within {opacity:1!important;transform:none!important}
+@media(max-width:365px) {
+  .top-inner .brand {gap:5px}
+  .top-inner .brand b {font-size:17px}
+  .top-inner .brand .grid-mark {width:26px}
+  .top-inner {column-gap:6px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .motion-enabled .flow-copy.offscreen .action {pointer-events:none}
+  .hero-bg::before {content:"";position:absolute;inset:42% 37%;margin:auto;
+    background:linear-gradient(125deg,#ea202e22 25%,#a3d8ef55 50%,#ea202e22 75%) 100% 0 / 300% 100%;
+    width:min(22vw,135px);aspect-ratio:1.14;clip-path:polygon(0 78%,31% 20%,69% 20%,47% 53%,69% 53%,91% 12%,100% 28%,74% 79%,28% 79%,49% 47%,34% 47%,12% 96%);
+    animation:cover-wait 1.5s linear infinite}
+  @keyframes cover-wait {to {background-position:0 0}}
+  .hero-bg.photo-ready::before {display:none}
+}

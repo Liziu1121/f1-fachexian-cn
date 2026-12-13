@@ -55,6 +55,13 @@ export function circuitPhotoSelection(media, initialCover) {
 }
 
 export function patchHeroMarkup(html) {
+  const initial = html.match(/<img\b[^>]*\bdata-hero-frame\b[^>]*\bsrc="([^"]+)"/)?.[1];
+  const portrait = mobileHeroPhoto(initial);
+  if (portrait && !/["<>\s]/.test(initial)) {
+    const hints = `<link rel="preload" as="image" fetchpriority="high" href="${portrait}" media="${mobileHeroMedia}">
+  <link rel="preload" as="image" fetchpriority="high" href="${initial}" media="not all and ${mobileHeroMedia}">`;
+    html = html.replace('</head>', hints + '\n</head>');
+  }
   return html.replace(/<img\b[^>]*\bdata-hero-frame\b[^>]*>/g, frame => {
     const mobile = mobileHeroPhoto(frame.match(/\ssrc="([^"]+)"/)?.[1]);
     const srcset = mobile ? ` srcset="${mobile}"` : '';
@@ -105,6 +112,7 @@ export function patchHeroPhoto(js) {
       for (const photo of candidates) {
         let mobile=photo.mobileImage;
         const incoming=new Image();
+        incoming.fetchPriority="high";
         incoming.src=(heroPortrait.matches && mobile) || photo.image;
         try { await incoming.decode(); }
         catch {
