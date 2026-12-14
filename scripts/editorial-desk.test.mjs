@@ -1,3 +1,4 @@
+import { assignments, createWriter, validateDraft } from './news-writer.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { corroboratedArticle, fillEdition, hasEditorialSources } from './editorial-desk.mjs';
@@ -80,7 +81,7 @@ test('season analysis requires matched drivers, reciprocal scores and official r
   assert.equal(run().length, 0);
 });
 
-test('a single season table cannot supply multiple team comparisons across rebuilds', async () => {
+test('team comparisons never fill news slots, even across builds', async () => {
   const sky = { publisher: 'Sky Sports', url: skyUrl + 'ratings', date, title: '2026 Driver Ratings',
     body: ['Alpha', 'Bravo', 'Charlie', 'Delta'].map((name, i) =>
       name + ', Ferrari - 9/10 Qualifying vs team-mate: ' + (i % 2 ? '0-1 / Points vs team-mate: 18-25' : '1-0 / Points vs team-mate: 25-18')).join(' ') };
@@ -97,9 +98,9 @@ test('a single season table cannot supply multiple team comparisons across rebui
   assert.equal([...analyses(refs, results, rounds, { ferrari: ['法拉利', 'Ferrari'] }, cast, standings)].length, 2);
   const options = { archive, results, rounds, people: cast, standings, seeds: [], now,
     media: refs.map(headline), evidence: row => refs.find(ref => ref.url === row[7].url) };
-  assert.equal((await fillEdition(options)).published, 1);
+  assert.equal((await fillEdition(options)).published, 0);
   await fillEdition({ ...options, now: now + comparisonGap });
-  assert.equal(Object.keys(archive.articles).length, 1);
+  assert.equal(Object.keys(archive.articles).length, 0);
 });
 
 test('old copies remain searchable while queued comparisons share a rolling twelve-hour limit', async () => {
@@ -413,4 +414,109 @@ test('checks Yahoo syndication by declared publisher and the actual canonical Mo
   assert.deepEqual(originalsOfYahooArticle('<link rel="canonical" href="https://www.motorsport.com/f1/news/practice-news/10880001/">'),
     ['www.motorsport.com/f1/news/practice-news/10880001'].map(url => 'https://' + url));
   assert.deepEqual(originalsOfYahooArticle('<link rel="alternate" href="https://www.motorsport.com/f1/news/practice-news/10880001/">'), []);
+});
+
+test('two independent reports and the corresponding timing sheet must identify the same incident', async () => {
+  const title = 'Qatar FP2 report';
+  const sky = { title, date, url: skyUrl + 'spin', publisher: 'Sky Sports', body: 'Alpha spun at Turn 3.' };
+  const f1 = { title, date, url: f1Url + 'spin', publisher: 'F1', body: 'Alpha spun off at the third corner.' };
+  const id = 'report-qatar-fp2';
+  async function run(extra = {}, driver = 'Alpha') {
+    const sources = [sky, { ...f1, ...extra }];
+    const archive = { articles: {} };
+    const results = {
+      items: [[id, new Date(now - 3600000).toISOString(), '', '', '', '', {}, { round: 'qatar' }]],
+      notes: { [id]: { classification: { en: { rows: [['4','17',driver,'Ferrari','1:25.333','28']] } } } },
+    };
+    const options = { archive, results, people, rounds, now, seeds: [], media: sources.map(headline),
+      evidence: row => sources.find(ref => ref.url === row[7].url) };
+    const { published } = await fillEdition(options);
+    assert.equal((await fillEdition(options)).published, published);
+    return Object.values(archive.articles);
+  }
+  const [entry] = await run();
+  assert.match(entry.item[7].topicKey, /fp2-incident-spin:alpha/);
+  assert.match(entry.note.fullTextZh.join(''), /28 圈/);
+  assert.deepEqual(await run({ body: 'Bravo spun off at Turn 3.' }), []);
+  assert.deepEqual(await run({ title: 'Qatar FP1 report' }), []);
+  assert.deepEqual(await run({ body: 'Alpha almost spun off at Turn 3.' }), []);
+  assert.deepEqual(await run({}, 'Bravo'), []);
+  assert.deepEqual(await run({ publisher: 'Sky Sports' }), []);
+});
+
+
+// The writer is replaced with a test double. Feed five *new* independent
+// pairs in every window. Nothing is staged and no future feed is visible.
+test('rolling 48-hour input produces 120 unique releases, survives restarts and stops on empty feeds', async () => {
+  const archive = {articles:{}};
+  const issued=new Set();
+  const writer=createWriter();
+  let calls=0;
+  writer.start=async()=>({
+    async generate(messages,schema) {
+      if (schema.properties.verdict) return {verdict:'supported'};
+      if (schema.properties.titleEn) return {};
+      calls++;
+      const {A}=JSON.parse(messages[1].content);
+      const terms=A.body.split(' ').slice(0,34).reverse();
+      return {
+        titleEn:terms.slice(0,5).join(' '),titleZh:'车队测试计划公布 · '+terms[0],
+        leadEn:terms.slice(0,13).join(' ')+' after the announcement by the team at the factory on Monday.',
+        detailEn:terms.slice(13,24).join(' ')+' presents a separate engineering challenge for this season.',
+        contextEn:terms.slice(24).join(' ')+' as part of a new development programme at the track.',
+        leadZh:'车队在星期一向工厂的全体员工公布本次测试的准备安排，并介绍了即将采用的技术路线。',
+        detailZh:'技术部门公布了另一项工程进展，参与测试的工程师还会在接下来的比赛中继续验证结果。',
+        contextZh:'本轮测试属于车队在赛道上推进的新研发项目，测试结束后还需要将结果送回工厂交由团队评估。',
+      };
+    },
+    close(){},
+  });
+  const offset=7200000;
+  for(let tick=0; tick<24; tick++) {
+    const at=now+tick*offset;
+    const refs=[];
+    for(let index=0;index<5;index++) {
+      const tag=String.fromCharCode(97+tick)+String.fromCharCode(97+index);
+      const words=Array.from({length:48},(_,i)=>tag+'test'+String.fromCharCode(65+i%26)+String.fromCharCode(65+Math.floor(i/26)));
+      const body=words.slice(0,24).join(' ')+'. '+words.slice(24).join(' ')+'. '+words.slice(12,32).join(' ')+'.';
+      const common={body,date:new Date(at-15000).toISOString(),title:words.slice(0,5).join(' ')};
+      refs.push({...common,publisher:'Sky Sports',url:skyUrl+tag},
+        {...common,body:'Independent source with its own technical coverage. '+body,publisher:'Motorsport.com',url:'https://www.motorsport.com/f1/news/'+tag+'/'});
+    }
+    const options={archive,writer,people,rounds,seeds:[],now:at,media:refs.map(headline),evidence:r=>refs.find(x=>x.url===r[7].url)};
+    const edition=await fillEdition(options);
+    assert.equal(edition.published,5);
+    assert.equal(edition.preparedNext,0);
+    assert.equal((await fillEdition(options)).published,5);
+    const rows=Object.values(archive.articles).map(x=>x.item).filter(row=>row[7].availableAt===at);
+    assert.equal(rows.length,5);
+    for(const row of rows) {assert(!issued.has(row[0]));issued.add(row[0]);}
+    archive.articles=JSON.parse(JSON.stringify(archive.articles));
+  }
+  assert.equal(calls,120);
+  assert.equal(issued.size,120);
+  const missing=await fillEdition({archive,writer,people,rounds,seeds:[],media:[],now:now+24*offset});
+  assert.equal(missing.published,0);
+});
+
+test('a disjoint pair, missing body or duplicated publisher cannot seed the automatic writer',()=>{
+  const a={publisher:'Sky Sports',date,title:'Alpha develops a new steering system',url:skyUrl+'wheel',body:'Alpha discussed the design of the steering column with mechanics in the factory. '.repeat(10)};
+  const b={...a,publisher:'Motorsport.com',url:'https://www.motorsport.com/f1/news/test/'};
+  assert.equal(assignments([a,{...b,body:'An entirely different report covering a separate story about racing tyres. '.repeat(10)}], people,[]).length,0);
+  assert.equal(assignments([a,{...b,body:''}],people,[]).length,0);
+  assert.equal(assignments([a,{...b,publisher:a.publisher}],people,[]).length,0);
+  assert.equal(validateDraft({}, {A:a,B:b}, people,[]),'shape');
+});
+
+test('confirmed leadership departures require matching employer, office holder and interim appointee',()=>{
+  const cast={RIV:{surname:'river',en:'Alex River',zh:'里弗',role:'team-principal'}};
+  const title='River resigns as Williams team principal';
+  const body='Alex River has resigned as Williams team principal with immediate effect. CEO Jo Winter will take charge on an interim basis before the 2028 season.';
+  const a={publisher:'Sky Sports',title,body,url:skyUrl+'departure'};
+  const b={publisher:'Motorsport.com',title,body,url:'https://www.motorsport.com/f1/news/appointment/'};
+  const check=ref=>corroboratedArticle([a,ref],rounds,cast);
+  assert.match(check(b).titleZh,/威廉姆斯接受里弗辞呈/);
+  assert.equal(check({...b,title:'Could River resign as Williams team principal?'}),null);
+  assert.equal(check({...b,body:body.replace('Jo Winter','Jo Summer')}),null);
+  assert.equal(check({...b,body:body.replace('Williams','Ferrari')}),null);
 });

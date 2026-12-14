@@ -14,7 +14,7 @@ export const editionVersion = 5;
 export const recentNewsCheck = (edition, now = Date.now()) => edition.version === editionVersion &&
   Number.isFinite(edition.checked) && now - edition.checked < 8 * 60_000;
 const compact = value => decodeURIComponent(value).toLowerCase().replace(/[^a-z0-9]/g, '');
-const image = value => /^https:\/\/(?:media\.formula1\.com|e[0-9]+\.365dm\.com|cdn\.[a-z0-9.-]*motorsport\.com|cdn\.[a-z0-9.-]*autosport\.com)\//i.test(value || '') ? value : '';
+const image = value => /^https:\/\/(?:media\.formula1\.com|e[0-9]+\.365dm\.com|cdn-\d+\.motorsport\.com|cdn\.[a-z0-9.-]*motorsport\.com|cdn\.[a-z0-9.-]*autosport\.com)\//i.test(value || '') ? value : '';
 
 export async function circuitMedia(site, cacheDir) {
   const match = (await readFile(join(site, 'data.js'), 'utf8')).match(/window\.F1_DATA\s*=\s*(\{[^\r\n]+\});/);

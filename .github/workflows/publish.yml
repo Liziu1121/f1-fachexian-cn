@@ -19,7 +19,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@v6
         with:
@@ -33,11 +33,20 @@ jobs:
           path: .live-cache
           key: f1-live-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: f1-live-v1-
+      - name: Restore the pinned CPU writer (verified again before use)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/f1-editor/editor.gguf
+            ~/.cache/f1-editor/runtime.tar.gz
+          key: f1-writer-linux-x64-b9100-3605803b982c
       - name: Verify editorial sourcing, covers and starting grids
         run: node --test scripts/editorial-desk.test.mjs scripts/news-images.test.mjs scripts/starting-grid.test.mjs
       - name: Prepare the public site and data snapshots
         run: python3 scripts/build-mirror.py
       - name: Add the live centre and refresh news and video
+        env:
+          F1_WRITER_BUDGET_MS: '875000'
         run: node scripts/build-live.mjs
       - name: Check the mobile cover once per session
         id: mobile_photo

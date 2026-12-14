@@ -462,3 +462,6 @@ body:has(.live-screen[data-focus]) { overflow: hidden; }
     padding-bottom: clamp(14px, 3vw, 32px);
   }
 }
+
+@media (min-width:1000px) { #news #newsSpotlight {grid-template-columns:repeat(4,minmax(0,1fr))} }
+@media (min-width:621px) and (max-width:999px) { #news #newsSpotlight {grid-template-columns:repeat(2,minmax(0,1fr))} }

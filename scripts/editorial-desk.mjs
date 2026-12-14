@@ -1,3 +1,5 @@
+import { generateReports } from './news-writer.mjs';
+import { sessionDevelopments } from './news-session-developments.mjs';
 import { createHash } from 'node:crypto';
 import { sourceFollowup } from './news-followups.mjs';
 import { weekendCoverage } from './news-weekend-coverage.mjs';
@@ -242,7 +244,7 @@ export function corroboratedArticle(refs, rounds, catalog) {
 
 export function timelySource(row, now) {
   const age = now - Date.parse(row[1]);
-  const weekly = row[7].source === 'F1' || (row[7].source === 'Sky Sports' && tableHeadline.test(row[2]));
+  const weekly = row[7].source === 'F1' || row[7].source === 'Sky Sports';
   return age >= 0 && age <= (weekly ? 168 : 96) * hours;
 }
 
@@ -252,7 +254,7 @@ function resultReferences(year, season) {
     ...(season ? [{ name: 'F1 Standings', url: base + 'drivers' }] : [])];
 }
 
-export async function fillEdition({ archive, media, evidence, rounds, people, seeds, now, results, standings = [] }) {
+export async function fillEdition({ archive, media, evidence, rounds, people, seeds, now, results, standings = [], writer }) {
   const interval = 2 * hours;
   const number = Math.floor(now / interval);
   const nextStartsAt = (number + 1) * interval;
@@ -291,8 +293,9 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
   const published = Object.values(archive.articles).filter(entry => entry.item[7]?.editorial === 'original' && entry.item[7].topicKey);
   // Ship two upcoming editions when enough stories are ready. Pages can then reveal them
   // at their release times even if the next scheduled GitHub run takes over two hours.
-  const counts = [number, number + 1, number + 2].map(window => [...published.map(entry => entry.item), ...seeds]
-    .filter(row => Math.floor(Date.parse(row[1]) / interval) === window).length);
+  const releases = [...published.map(entry => entry.item), ...seeds].filter(row => !isComparison(row[7].topicKey));
+  const counts = [number, number + 1, number + 2].map(window => new Set(releases
+    .filter(row => Math.floor(Date.parse(row[1]) / interval) === window).map(row => row[7].topicKey)).size);
   const result = () => ({ window: number, published: counts[0], target: 5, preparedNext: counts[1],
     preparedLater: counts[2], nextStartsAt });
   const full = () => counts.every(count => count >= 5);
@@ -325,7 +328,9 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
   }
   const matches = new Set([...published.map(entry => entry.item[7].topicKey), ...seeds.map(row => row[7].topicKey)]);
   const articles = Object.values(sources).flat().sort((a,b) => Date.parse(b.date) - Date.parse(a.date));
-  function* candidates() {
+  async function* candidates() {
+    // Publish live developments first. Keep reported features in reserve for quieter windows.
+    if (results) yield* sessionDevelopments(articles, results, rounds, people, now);
     for (const primary of articles) {
       if (!editorialPublishers.includes(primary.publisher) || excluded.test(primary.title) || (full() && !newThisWindow(primary.date)) ||
           now - Date.parse(primary.date) > 72 * hours) continue;
@@ -336,31 +341,33 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
           Number(editorialPublishers.includes(b.secondary.publisher)) - Number(editorialPublishers.includes(a.secondary.publisher)));
       for (const match of matchesForSource) yield { primary, ...match };
     }
+
     if (results && !full()) {
       for (const match of analyses(articles, results, rounds, teamNames, people, standings)) yield { ...match, analysis: true };
     }
+    if (writer && !full()) yield* generateReports({articles, people, archive, now, writer, full});
   }
-  for (const { article, primary, secondary, analysis } of candidates()) {
+  for await (const { article, primary, secondary, analysis } of candidates()) {
     const { code, round, subjects, titleZh, titleEn, fullTextZh, fullTextEn, sharedSource } = article;
     if (used.has(primary.url) && !sharedSource) continue;
     const topicKey = [new Date(primary.date).getUTCFullYear(), round, code, ...subjects.slice().sort()].join(':');
+    if (isComparison(topicKey)) continue;
     if (matches.has(topicKey) || seeds.some(row => row[7].round === round &&
         row[7].subjects?.length === subjects.length && subjects.every(code => row[7].subjects.includes(code)) &&
         (row[7].references ?? []).some(ref => ref.url === primary.url))) continue;
-    const immediate = currentFilled && !analysis && newThisWindow(primary.date);
+    const immediate = !article.generated && !analysis && newThisWindow(primary.date) && currentFilled;
     const reserved = recheck.get(topicKey);
     const slot = immediate ? 0 : (counts[reserved] < 5 ? reserved : counts.findIndex(count => count < 5));
     if (slot < 0) continue;
-    const availableAt = slot === 0 ? now : (number + slot) * interval;
-    const comparison = isComparison(topicKey);
-    if (comparison && tooClose(availableAt)) continue;
+    const availableAt = slot === 0 ? (writer?.clock?.() ?? now) : (number + slot) * interval;
+
     const id = 'desk-' + hash(topicKey);
     const references = [primary, secondary].flatMap(ref => [
       { name: ref.publisher, url: ref.url },
       ...(ref.syndicatedBody ? [{ name: ref.syndicatedPublisher, url: ref.syndicatedBody }] : []),
     ]);
     if (!hasEditorialSources(references)) continue;
-    if (analysis && code !== 'post-season-test-pace') {
+    if (article.officialResult || (analysis && code !== 'post-season-test-pace')) {
       references.push(...resultReferences(primary.date.slice(0, 4), code === 'season-head-to-head'));
     }
     const sources = references.map(ref => ref.name);
@@ -368,11 +375,11 @@ export async function fillEdition({ archive, media, evidence, rounds, people, se
       item: [id, new Date(availableAt).toISOString(), titleEn, '', analysis ? '数据分析' : '原创报道', '', { title: titleZh },
         { source: 'F1 发车线', round, subjects, editorial: 'original', topicKey, availableAt }],
       note: { title: titleZh, fullTextZh, fullTextEn, sources, references,
+        ...(article.generated ? { method: 'source-grounded', sourceDates: [primary.date, secondary.date] } : {}),
         ...(code === 'five-race-form' ? { raceEvidenceChecked: true } : {}) },
       refs: [primary, secondary].map(ref => ({ publisher: ref.publisher, url: ref.url })),
     };
     matches.add(topicKey);
-    if (comparison) comparisonTimes.push(availableAt);
     used.add(primary.url);
     counts[slot]++;
     if (full() && (!currentFilled || analysis)) break;

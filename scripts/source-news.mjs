@@ -1,3 +1,4 @@
+import { createWriter } from './news-writer.mjs';
 import { readFile, writeFile, rename, appendFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { editorialUrl, fillEdition, hasEditorialSources, timelySource } from './editorial-desk.mjs';
@@ -126,7 +127,8 @@ export function recoverOriginals(feed, notes) {
     const { source, round, subjects, editorial, topicKey, availableAt } = info;
     articles[id] = {
       item: [id, stamp, title, '', kind, '', zh, { source, round, subjects, editorial, topicKey, availableAt }],
-      note, refs: note.references.map(({ name, url }) => ({ publisher: name, url })),
+      note, refs: note.references.filter(r=>['Sky Sports','Motorsport.com','F1'].includes(r.name))
+        .map(({ name, url }) => ({ publisher: name, url })),
     };
   }
   return articles;
@@ -137,7 +139,7 @@ async function previousOriginals() {
   if (!repository || !/^[\w-]+\/[\w.-]+$/.test(repository)) return {};
   const [owner, repo] = repository.split('/');
   const get = async endpoint => {
-    const response = await fetch(`https://${owner}.github.io/${repo}/api/news/${endpoint}.json`,
+    const response = await fetch(`https://${owner}.github.io/${repo}/api/news/${endpoint}.json?edition=${Math.floor(Date.now()/60000)}`,
       { signal: AbortSignal.timeout(10000), redirect: 'error' });
     if (!response.ok) throw new Error(endpoint + ' HTTP ' + response.status);
     return response.json();
@@ -156,8 +158,11 @@ export async function sourceNews(rows, existingNotes, results, cacheDir, options
   const file = join(cacheDir, 'verified-source-news.json');
   const archive = await readFile(file, 'utf8').then(JSON.parse).catch(async error => {
     if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
-    return { articles: await previousOriginals() };
+    return { articles: {} };
   });
+  // A cache hit can still predate the deployed edition (failed deploy, cache
+  // eviction or a different runner). Public dates and reservations win.
+  Object.assign(archive.articles, await previousOriginals());
   const staged = await readFile(new URL('../content/editorial-staged.json', import.meta.url), 'utf8')
     .then(JSON.parse, error => {
       if (error.code === 'ENOENT') return [];
@@ -178,6 +183,18 @@ export async function sourceNews(rows, existingNotes, results, cacheDir, options
     .sort((a, b) => Date.parse(b[1]) - Date.parse(a[1]));
   const alternates = recent.filter(row => row[7].source === 'Autosport');
   const fetches = new Map();
+  // RSS and syndicated articles rotate out quickly. Keep only evidence from
+  // validated responses, in the private build cache, never in the site JSON.
+  const evidencePath = join(cacheDir, 'editorial-evidence.json');
+  const prior = await readFile(evidencePath, 'utf8').then(JSON.parse).catch(() => ({}));
+  const saved = {};
+  const proofKey = row => JSON.stringify([row[7].source, row[7].url, row[1], row[2]]);
+  for (const row of recent) {
+    const key = proofKey(row);
+    const proof = prior[key];
+    if (proof?.body && proof.publisher === row[7].source && proof.date === row[1] &&
+        proof.title === row[2] && editorialUrl(proof.publisher, proof.url)) saved[key] = proof;
+  }
   const sourceChecks = new Map();
   function report(source, status) {
     const counts = sourceChecks.get(source) ?? new Map();
@@ -201,7 +218,7 @@ export async function sourceNews(rows, existingNotes, results, cacheDir, options
     return { publisher: item.source, url: item.url, title: item.title, date: row[1],
       body: item.editorialExcerpt, limitedEvidence: true };
   }
-  async function evidence(row) {
+  async function readEvidence(row) {
     const primary = await readOnce(row);
     if (primary || row[7].source !== 'Motorsport.com') return primary;
     const syndicated = await yahoo(row);
@@ -223,6 +240,20 @@ export async function sourceNews(rows, existingNotes, results, cacheDir, options
         syndicatedBody: edition.url, syndicatedPublisher: 'Autosport' };
     }
     return excerptFor(row);
+  }
+  async function evidence(row) {
+    const key = proofKey(row);
+    const cached = saved[key];
+    const current = await readEvidence(row).catch(error => {
+      report(row[7].source, error.name || 'read error');
+      return null;
+    });
+    if (cached && (!current || (current.limitedEvidence && !cached.limitedEvidence))) {
+      report(cached.publisher, 'restored previously verified evidence');
+      return cached;
+    }
+    if (current) saved[key] = current;
+    return current;
   }
   let newOfficial = 0;
   for (const article of articles) {
@@ -257,7 +288,22 @@ export async function sourceNews(rows, existingNotes, results, cacheDir, options
       }
     }
   }
-  const edition = await fillEdition({ archive, media: recent, evidence, now, results, ...options });
+  const ledgerFile = join(cacheDir, 'editorial-rejections.json');
+  const ledger = await readFile(ledgerFile, 'utf8').then(JSON.parse).catch(()=>({}));
+  for (const [key, value] of Object.entries(ledger)) if (now-value.time > 7*24*hour) delete ledger[key];
+  const enabled = process.env.GITHUB_ACTIONS === 'true' || Boolean(process.env.F1_MODEL_DIR);
+  const writer = enabled ? createWriter(ledger, Number(process.env.F1_WRITER_BUDGET_MS)||400000) : undefined;
+  if (writer) writer.clock = Date.now;
+  let edition = await fillEdition({ archive, media: recent, evidence, now, results, writer, ...options });
+  if (writer) {
+    console.log('Automatic newsroom: ' + JSON.stringify(writer.stats));
+    await writeFile(ledgerFile, JSON.stringify(ledger));
+    if (Date.now() >= edition.nextStartsAt) {
+      edition = await fillEdition({ archive, media: [], now: Date.now(), ...options });
+    }
+    edition.writer = writer.stats;
+  }
+  await writeFile(evidencePath, JSON.stringify(saved));
   await writeFile(file + '.tmp', JSON.stringify(archive) + '\n');
   await rename(file + '.tmp', file);
   const entries = Object.values(archive.articles).filter(entry => !entry.item[0].startsWith('original-') &&
@@ -270,6 +316,7 @@ export async function sourceNews(rows, existingNotes, results, cacheDir, options
   const analyses = queued.filter(entry => entry.item[4] === '数据分析').length;
   intake.push(`${recent.length} eligible headlines. Current and upcoming originals: ${queued.length - analyses} reports, ${analyses} analyses.`);
   for (const check of intake) console.log('Editorial intake: ' + check);
+  if (writer) intake.push('Writer: ' + JSON.stringify(writer.stats));
   if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY,
     '### 原创新闻\n\n' + [status, ...intake].join('\n\n') + '\n\n');
   if (edition.published < edition.target) console.warn('::warning::Editorial edition is short of five verified originals.');

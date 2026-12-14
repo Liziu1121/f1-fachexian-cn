@@ -44,11 +44,43 @@ function staffAppointment(primary, secondary, teams, people) {
   };
 }
 
+// Parse the office holder and interim arrangement independently in both
+// accounts. Do not convert a proposed successor or a denial into an appointment.
+function resignation(refs, teams, people) {
+  const direct = /\b(?:resigns?|resignation|steps down|stands down)\b/i;
+  const uncertain = /\b(?:could|might|will|not|denies|denied|rumou?rs?|if|why|candidates|reportedly)\b|\?/i;
+  if (!refs.every(r => direct.test(r.title) && !uncertain.test(r.title))) return;
+  const found = Object.keys(teams).filter(t => refs.every(r=>term(t).test(r.title)));
+  if (found.length!==1) return;
+  const team=found[0];
+  const leads=refs.map(r=>r.body.replace(/&nbsp;/g,' ').split(/[.!?]\s/)[0]);
+  const names=Object.entries(people).filter(([,p])=>p.role==='team-principal' &&
+    refs.every(r=>term(p.surname).test(r.title)) && leads.every(text=>term(p.surname).test(text)));
+  if (names.length!==1 || !leads.every(line=>term(team).test(line) && managementRole.test(line) &&
+    /\b(?:has resigned|accepted.{1,50}resignation)\b/i.test(line) && /immediate effect/i.test(line) && !uncertain.test(line))) return;
+  const [id,person]=names[0];
+  const [zh,en]=teams[team];
+  const interim=refs.map(r=>r.body.match(/\b(?:CEO|[Cc]hief [Ee]xecutive(?: [Oo]fficer)?) ([A-Z][a-z]+ [A-Z][a-z]+) [^.?!]{0,95}\binterim\b/)?.[1]);
+  if (!interim[0] || interim[0]!==interim[1]) return;
+  const years=refs.map(r=>r.body.match(/(?:before|ahead of|prior to) (?:the )?(20\d\d) (?:F1 )?season/i)?.[1]);
+  const year=years[0]===years[1] && years[0];
+  const name=leads[0].match(new RegExp('([A-Z][a-z]+ '+person.surname+')','i'))?.[1] || person.en;
+  return {code:'principal-resignation-'+team,round:'driver-market',subjects:[id],
+    titleZh:zh+'接受'+person.zh+'辞呈，首席执行官暂管车队',
+    titleEn:interim[0]+' takes interim charge after '+person.surname+' resigns at '+en,
+    fullTextZh:[zh+'确认'+person.zh+'不再担任车队领队。辞职即刻生效，车队的日常决策也从这一刻起转交给临时负责人。',
+      '接手的是'+zh+'首席执行官 '+interim[0]+'。这项过渡安排解决了谁来主持眼前的工作，正式领队的人选仍待确定。',
+      year?'按照车队公布的时间表，继任人选的遴选将在 '+year+' 赛季开始前完成。':'下一步要等车队公布长期接班安排，临时负责人和最终人选仍须区分。'],
+    fullTextEn:[en+' has accepted the resignation of '+name+' as team principal. The departure takes effect immediately.',
+      'Chief executive '+interim[0]+' assumes responsibility during the transition. The interim handover leaves the question of permanent leadership open.',
+      year?'The team expects to complete the selection process before the '+year+' season starts.':'The next decision concerns the permanent appointment. The temporary assignment does not settle that choice.']};
+}
+
 export const developmentHeadline = /\b(?:team principal|team boss|marathon|all in|apology|pit.stops?|stopped.+winning|would have won|contract)\b/i;
 
 export function confirmedDevelopment([primary, secondary], rounds, people, teams) {
   if (primary.limitedEvidence && secondary.limitedEvidence) return null;
-  const appointment = staffAppointment(primary, secondary, teams, people);
+  const appointment = resignation([primary,secondary],teams,people) ?? staffAppointment(primary, secondary, teams, people);
   if (appointment) return appointment;
   const title = clean(primary.title);
   const reports = [primary, secondary].map(ref => clean(ref.title + '\n' + ref.body));

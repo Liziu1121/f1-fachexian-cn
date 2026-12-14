@@ -171,7 +171,18 @@ export async function editorialPhotos(root, cacheDir, external, catalog, storyUr
     }));
   }
   if (next.length) await writeFile(path, JSON.stringify(saved) + '\n');
-  return [...catalog.teamPhotos, ...Object.values(saved).flatMap(entry => entry.photos ?? entry), ...manual].flatMap(entry => {
+  // The publisher RSS asset can remain accessible while an article server
+  // is down. Use it only when the filename and headline name the same person.
+  const fromFeed = external.flatMap(row => {
+    const url = row[5], source = row[7]?.url;
+    if (!photoArticle.test(source) || !url) return [];
+    const candidate = photo(url);
+    if (candidate?.credit !== 'Motorsport.com') return [];
+    const names = centralPeople(candidate.assetText, catalog.people);
+    if (names.length!==1 || !centralPeople(row[2], catalog.people).includes(names[0])) return [];
+    return [{src:url.replace(/\/s\d+\//, '/s1000/'),source,people:names,scene:row[2],archive:true}];
+  });
+  return [...catalog.teamPhotos, ...fromFeed, ...Object.values(saved).flatMap(entry => entry.photos ?? entry), ...manual].flatMap(entry => {
     const prefix = /^(?:North|Centre|South)$/.test(entry.frame) ? 't_16by9' + entry.frame + '/' : '';
     const url = entry.src || cdn + prefix + 'v1740000001/' + entry.asset;
     const candidate = photo(url, entry.scene);
