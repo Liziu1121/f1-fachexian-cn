@@ -1,7 +1,7 @@
 /* Winner stage — all moving layers share the native page's scroll position. */
 #home {padding-top:0}
 #home .hero {
-  --gutter:max(5vw,calc((100% - 1490px) / 2));
+  --gutter:clamp(5vw,calc((100% - 1490px) / 2),6vw);
   min-height:calc(100svh - var(--mast,72px));
   align-items:center;
   background:radial-gradient(ellipse 45% 74% at 69% 44%,#36435e 0%,#1e293c 43%,transparent 85%),
@@ -37,7 +37,7 @@
   @keyframes ink {from {stroke-dashoffset:1} to {stroke-dashoffset:0}}
   @keyframes drift {to {translate:1.7% -4%;rotate:-3deg}}
 }
-#home .hero-copy {position:relative;width:min(40%,740px);margin:0 0 0 var(--gutter);padding:0 0 4vh}
+#home .hero-copy {position:relative;width:min(39%,740px);margin:0 0 0 var(--gutter);padding:0 0 4vh}
 #home .hero-copy .eyebrow {display:flex;align-items:center;gap:1.1em;color:#f1f5ff;font-size:clamp(12px,1.08vw,18px);letter-spacing:.05em}
 .hero-copy .eyebrow b {background:var(--red);color:white;padding:.12em .68em;transform:skew(-12deg);font:italic 900 1.15em Arial}
 .hero-copy .eyebrow span:first-of-type {color:var(--muted);font:600 1em var(--mono);padding-right:1.1em;border-right:1px solid #69707f}
@@ -82,6 +82,17 @@
   .hero-copy .action {font-size:11px;padding:7px;min-height:34px}
   .helmet-stage {width:min(50vw,84svh)}
   #home .hero-reel {bottom:1%}
+}
+@media(max-height:440px) and (orientation:landscape) {
+  #home .hero-copy {width:42%;padding-bottom:8svh}
+  #home .hero-copy .eyebrow {font-size:10.5px;gap:.7em}
+  #home .hero .page-title {width:min(100%,62svh);margin:4px 0}
+  #home .hero-copy p {font-size:11px;margin-bottom:6px}
+  .hero-copy .hero-actions {gap:4px}
+  .hero-copy .action {font-size:11px;min-height:30px;padding:5px}
+  #home .hero-reel,#home .hero-caption {font-size:10px}
+  .scroll-cue i {height:15px}
+  .helmet-stage {width:min(47vw,75svh)}
 }
 @media(prefers-reduced-motion:reduce) {
   .rotate-cue,.scroll-cue {display:none}
