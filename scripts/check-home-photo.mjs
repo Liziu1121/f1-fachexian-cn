@@ -54,7 +54,7 @@ if (process.argv.includes('--pending')) {
           try {
             await page.clock.setFixedTime(session.startsAt + 1000);
             await page.goto(root, { waitUntil: 'domcontentloaded', timeout: 15_000 });
-            await page.waitForFunction(() => document.querySelector('.helmet-stage img')?.naturalWidth > 0);
+            await page.waitForFunction(() => ['.helmet-stage img','.winner-photo img'].every(s=>document.querySelector(s)?.naturalWidth > 0));
             for (const lang of ['zh-CN','en']) {
               if (lang === 'en') await page.locator('#language').click();
               const state = await page.evaluate(() => {
@@ -72,6 +72,18 @@ if (process.argv.includes('--pending')) {
               assert(state.helmet.bottom <= state.copy.top+1 && state.actions.bottom < state.reel.top);
               assert(state.reel.bottom <= viewport.height+1);
             }
+            await page.emulateMedia({reducedMotion:'no-preference'});
+            await page.waitForSelector('.helmet-stage.rendered',{state:'attached',timeout:10_000});
+            const scene=page.locator('.ink-scene');
+            assert(await scene.isVisible());
+            assert.match(await scene.getAttribute('aria-label'), /Swipe/);
+            const photo=page.locator('.winner-photo img');
+            const initial=await photo.boundingBox();
+            await page.touchscreen.tap(viewport.width/2,viewport.height*.36);
+            await page.waitForTimeout(360);
+            assert.deepEqual(await photo.boundingBox(),initial);
+            await page.emulateMedia({reducedMotion:'reduce'});
+            await page.locator('.helmet-stage img').waitFor({state:'visible'});
           } catch (error) {
             const name = `home-photo-${session.startsAt}-${viewport.width}.png`;
             await page.screenshot({ path: name, timeout: 4000 }).catch(() => {});

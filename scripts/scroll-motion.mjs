@@ -6,6 +6,7 @@ function setupScenes(hero, flow, frames, steps) {
   const nextTitle = nextCard.querySelector('strong');
   const art = hero.querySelector('.driver-art');
   const helmet = hero.querySelector('.helmet-stage');
+  const plinth = hero.querySelector('.display-plinth');
   const turn = window.F1_HELMET?.(helmet);
   const copy = hero.querySelector('.hero-copy');
   const credit = hero.querySelector('.hero-reel');
@@ -31,7 +32,7 @@ function setupScenes(hero, flow, frames, steps) {
     stage.classList.toggle('scrub', !motionPreference.matches);
     if (!motionPreference.matches) { updateMotion(); return; }
     nextTitle.style.removeProperty('clip-path');
-    for (const el of [copy, credit, art, helmet, nextCard, ...captions, ...frames]) {
+    for (const el of [copy, credit, art, plinth, helmet, nextCard, ...captions, ...frames]) {
       el.inert = false;
       for (const key of ['clip-path','opacity','transform','visibility']) el.style.removeProperty(key);
     }
@@ -88,7 +89,9 @@ function setupScenes(hero, flow, frames, steps) {
     const close = Math.sin(progress * Math.PI) ** 2;
     const portrait = small.matches;
     turn?.(progress);
-    helmet.style.transform = `translate3d(${portrait ? 0 : -18*close}vw,${portrait ? 16*close : 3*close}svh,0) scale(${1+(portrait ? .20 : .10)*close-.13*enter})`;
+    plinth.style.opacity = range(progress,.12,.24);
+    const travel = range(progress,.19,.48)*(1-enter);
+    helmet.style.transform = `translate3d(${portrait ? 0 : -17*travel}vw,${portrait ? 16*travel : 3*travel}svh,0) scale(${1+(portrait ? .20 : -.09)*close-.15*enter})`;
     art.style.transform = `translate3d(${-9*progress}%,0,0) scale(${1+.23*close})`;
     art.style.opacity = 1-.74*enter;
     copy.style.opacity = credit.style.opacity = 1-out;

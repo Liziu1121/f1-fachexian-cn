@@ -61,17 +61,27 @@ export function patchHeroMarkup(html) {
   const controls = html.slice(start, end).match(/<div class="hero-actions">[\s\S]*?<\/div>/)?.[0];
   const next = html.slice(start, end).match(/<a class="round-card"[\s\S]*?<\/a>/)?.[0];
   if (start < 0 || end < 0 || !controls || !next) throw Error('Missing winner stage anchors');
-  const lines = Array.from({length:15},(_,i)=>`<path pathLength="1" transform="translate(0 ${i*21})" d="M-100 210 C170 84 325 175 523 140 S862 -89 1167 85 S1405 423 1750 230"/>`).join('');
+  const rings = Array.from({length:11},(_,i)=>`<path pathLength="1" transform="rotate(${i*5}) scale(${.64+i*.099})" d="M-485 -15 C-540 -204 -198 -140 -96 -346 S128 -399 234 -276 S574 -253 512 -19 S267 114 182 309 S-20 448 -149 303 S-428 221 -485 -15Z"/>`).join('');
+  const orbits = [-24,32,68].map((angle,i)=>`<g class="orbit" transform="rotate(${angle})">
+      <ellipse rx="594" ry="${212+i*49}"/><ellipse rx="594" ry="${212+i*49}" pathLength="1"/>
+      <circle r="3.4"><animateMotion dur="${7+i*3}s" repeatCount="indefinite" path="M594 0a594 ${212+i*49} 0 1 1 -1188 0a594 ${212+i*49} 0 1 1 1188 0"/></circle>
+    </g>`).join('');
   return html.slice(0,start) + `<div class="driver-art" aria-hidden="true">
           <b>3</b>
-          <svg viewBox="0 0 1600 900" preserveAspectRatio="none">
-            <g>${lines}</g><g transform="rotate(180 800 450)">${lines}</g>
+          <svg viewBox="-800 -450 1600 900" preserveAspectRatio="xMidYMid slice">
+            <g id="helmet-lines"><g class="streamlines">${rings}</g><g class="satellites">${orbits}</g></g>
           </svg>
+        </div>
+        <div class="winner-photo">
+          <img src="./driver.webp" width="1608" height="3840" alt="马克斯·维斯塔潘" fetchpriority="high">
+        </div>
+        <div class="display-plinth" aria-hidden="true">
+          <svg viewBox="-800 -450 1600 900" preserveAspectRatio="xMidYMid slice"><use href="#helmet-lines"/></svg>
         </div>
         <div class="helmet-stage">
           <img width="1152" height="1152" src="./ver-abu-dhabi.webp" alt="维斯塔潘的阿布扎比站头盔" fetchpriority="high">
-          <canvas width="768" height="768" tabindex="0" role="img" aria-label="维斯塔潘的头盔，左右拖动或按方向键旋转"></canvas>
         </div>
+        <canvas class="ink-scene" tabindex="0" role="img" aria-label="划过画面揭开冠军头盔，按空格切换，方向键转动"></canvas>
         <div class="hero-copy frame">
           <div class="eyebrow"><b>P1</b><span>2026</span><span>阿布扎比大奖赛</span></div>
           <h1 class="page-title" tabindex="-1">
@@ -87,7 +97,7 @@ export function patchHeroMarkup(html) {
         ${next}
         <div class="hero-reel">
           <span class="scroll-cue"><i></i><span>向下滚动</span></span>
-          <span class="rotate-cue"><span aria-hidden="true">↔</span> <span>拖动旋转</span></span>
+          <span class="rotate-cue"><span aria-hidden="true">↝</span> <span>划过画面，揭开头盔</span></span>
           <a class="hero-caption" id="heroCaption" href="https://www.formula1.com/en/racing/2026/united-arab-emirates" target="_blank" rel="noopener noreferrer">YAS MARINA <span>06.12.26</span> ↗</a>
         </div>
       ` + html.slice(end);

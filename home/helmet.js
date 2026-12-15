@@ -225,7 +225,9 @@
       const p=body(u*2*pi,1);
       return [p[0]*(1-v),p[1]+v*.13,p[2]*(1-v)];
     });
-    return {vertices,indices};
+    const shellCount=indices.length;
+    grid(-2,1,1,(u,v)=>[u*2-1,1-v*2,0]);
+    return {vertices,indices,shellCount};
   }
 
   const vertex = `
@@ -233,6 +235,11 @@
     uniform mat3 rotation;
     varying vec3 n, uv, model, eye;
     void main() {
+      uv = uvKind;
+      if (uv.z < -.5) {
+        gl_Position=vec4(point.xy,0.,1.);
+        return;
+      }
       vec3 p = rotation*point;
       n = rotation*normalize(normal + vec3(0.,.000001,0.));
       uv = uvKind;
@@ -243,12 +250,29 @@
   const fragment = `
     precision highp float;
     varying vec3 n, uv, model, eye;
-    uniform sampler2D paint, top, visor;
-    uniform float progress;
+    uniform sampler2D paint, top, visor, trail;
+    uniform float progress, clock, reveal;
+    uniform vec2 screen;
     float band(float x, float w, float blur) {
       return 1.-smoothstep(w,w+blur,abs(x));
     }
     void main() {
+      vec2 here=vec2(gl_FragCoord.x,screen.y-gl_FragCoord.y)/screen;
+      vec2 s=here*screen/min(screen.x,screen.y);
+      vec2 flow=vec2(sin(s.y*23.+clock*2.)+sin(11.*s.x-clock),
+        cos(s.x*18.-clock*1.7)+sin(s.y*14.+clock));
+      float field=texture2D(trail,here+flow*.0055*min(screen.x,screen.y)/screen).a;
+      float wet=smoothstep(.42,.46,field);
+      float rim=band(field-.44,.008,.036);
+      float glint=pow(.5+.5*cos(dot(s,vec2(11.,-8.))+clock*2.),4.);
+      vec3 pearl=mix(vec3(.41,.65,.9),vec3(.95,.98,1.),glint);
+      if (uv.z < -1.5) {
+        float a=(wet*(.09+.052*sin(15.*s.x+12.*s.y+clock))+rim*(.18+.52*glint))*(1.-reveal);
+        gl_FragColor=vec4(pearl*a,a);
+        return;
+      }
+      float coverage=max(wet,reveal);
+      if (coverage<.005) discard;
       vec3 N = normalize(n);
       vec3 V = normalize(eye);
       vec3 R = reflect(-V,N);
@@ -294,7 +318,8 @@
       if (uv.z<.5 && uv.y>.15) ink+=engrave*.62;
       c=mix(ink,c,1.-smoothstep(-.05,.03,sweep));
       c+=band(sweep,.008,.04)*vec3(1.,.19,.12);
-      gl_FragColor=vec4(c,1.);
+      c+=pearl*rim*(.3+glint*.47)*(1.-reveal);
+      gl_FragColor=vec4(c*coverage,coverage);
     }`;
 
   function renderer(canvas) {
@@ -312,7 +337,7 @@
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
-    const {vertices,indices}=mesh();
+    const {vertices,indices,shellCount}=mesh();
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
@@ -331,98 +356,257 @@
     });
     const rot=gl.getUniformLocation(program,'rotation');
     const scan=gl.getUniformLocation(program,'progress');
-    gl.enable(gl.DEPTH_TEST);
-    return (yaw,pitch,progress)=>{
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.uniform1i(gl.getUniformLocation(program,'trail'),3);
+    const uniforms=Object.fromEntries(['screen','clock','reveal'].map(k=>[k,gl.getUniformLocation(program,k)]));
+    gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    const rotate=(yaw,pitch)=>{
       const a=Math.cos(yaw), b=Math.sin(yaw), c=Math.cos(pitch), d=Math.sin(pitch);
       gl.uniformMatrix3fv(rot,false,[a,b*d,-b*c, 0,c,d, b,-a*d,a*c]);
-      gl.uniform1f(scan,progress);
+    };
+    return ({yaw,pitch,scanLine,expose,field,now,x,y,size})=>{
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,field);
+      gl.uniform2f(uniforms.screen,canvas.width,canvas.height);
+      gl.uniform1f(uniforms.clock,now/1000);
+      gl.uniform1f(uniforms.reveal,expose);
+      gl.uniform1f(scan,scanLine);
+      gl.disable(gl.DEPTH_TEST);
+      gl.enable(gl.BLEND);
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-      gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
+      gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,2*shellCount);
+      gl.viewport(Math.round(x-size/2),Math.round(canvas.height-y-size/2),size,size);
+      gl.enable(gl.DEPTH_TEST);
+      rotate(yaw,pitch+.046);
+      gl.drawElements(gl.TRIANGLES,shellCount,gl.UNSIGNED_SHORT,0);
+    };
+  }
+
+  // On devices without WebGL, threshold the same small field and use it
+  // as a stencil over the locally rendered front view of the helmet.
+  function flatRenderer(canvas,helmet) {
+    const ctx=canvas.getContext('2d');
+    if (!ctx) return;
+    return ({x,y,size,field,expose,yaw})=>{
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.rotate(.05*Math.sin(yaw));
+      ctx.drawImage(helmet,-size/2,-size/2,size,size);
+      ctx.restore();
+      if (expose) return;
+      const mask=field.getContext('2d');
+      const pixels=mask.getImageData(0,0,field.width,field.height);
+      for (let i=3;i<pixels.data.length;i+=4) pixels.data[i]=(pixels.data[i]-105)*18;
+      mask.putImageData(pixels,0,0);
+      ctx.save();
+      ctx.globalCompositeOperation='destination-in';
+      ctx.drawImage(field,0,0,canvas.width,canvas.height);
+      ctx.globalCompositeOperation='destination-over';
+      ctx.globalAlpha=.11;
+      ctx.drawImage(field,0,0,canvas.width,canvas.height);
+      ctx.restore();
+    };
+  }
+
+  // Simulate the liquid as a low-resolution density field. The same
+  // threshold is evaluated at display resolution on every surface.
+  function liquid() {
+    const field=document.createElement('canvas'), stamp=document.createElement('canvas');
+    stamp.width=stamp.height=96;
+    const ctx=field.getContext('2d',{willReadFrequently:true}), pen=stamp.getContext('2d');
+    const gradient=pen.createRadialGradient(48,48,0,48,48,48);
+    for (const [r,a] of [[0,1],[.46,.86],[.76,.29],[1,0]]) gradient.addColorStop(r,`rgba(255,255,255,${a})`);
+    pen.fillStyle=gradient;
+    pen.fillRect(0,0,96,96);
+    const trail=[];
+    const drop=(x,y,r,weight)=>{
+      if (r<1) return;
+      ctx.globalAlpha=weight;
+      ctx.drawImage(stamp,x-r,y-r,r*2,r*2);
+    };
+    return (w,h,now,pointer,radius,expansion,center)=>{
+      const factor=Math.min(.55,640/w);
+      if (field.width!==Math.round(w*factor) || field.height!==Math.round(h*factor)) {
+        field.width=Math.round(w*factor);
+        field.height=Math.round(h*factor);
+        trail.length=0;
+      }
+      ctx.setTransform(factor,0,0,factor,0,0);
+      ctx.clearRect(0,0,w,h);
+      ctx.globalCompositeOperation='lighter';
+      if (pointer) {
+        const last=trail.at(-1);
+        const count=last?Math.min(12,Math.ceil(Math.hypot(pointer.x-last.x,pointer.y-last.y)/(radius*.23))):1;
+        if (!last || now-last.at>21 || count>1) {
+          for (let j=1;j<=Math.max(1,count);j++) {
+            const k=j/Math.max(1,count);
+            trail.push(last ? {x:last.x+(pointer.x-last.x)*k,y:last.y+(pointer.y-last.y)*k,
+              at:last.at+(now-last.at)*k} : {...pointer,at:now});
+          }
+        }
+        drop(pointer.x,pointer.y,radius*.99,.88);
+      }
+      while (trail.length && (now-trail[0].at>680 || trail.length>44)) trail.shift();
+      for (const point of trail) {
+        const age=(now-point.at)/680;
+        const pulse=Math.sin(point.at*.016);
+        const r=radius*(1-age)*(.96+.14*pulse);
+        const drift=age*radius;
+        const x=point.x+drift*Math.cos(point.at*.01)*.39;
+        const y=point.y+drift*(.33+.16*pulse);
+        drop(x,y,r,.63);
+        if (pulse>.75) drop(x+r*1.09,y-r*.64,r*.17,.54);
+      }
+      if (expansion>0) drop(center.x,center.y,radius*expansion*6.3,1);
+      return field;
     };
   }
 
   function mount(stage) {
-    const canvas=stage.querySelector('canvas');
+    const hero=stage.closest('.hero');
+    const canvas=hero.querySelector('.ink-scene');
+    const photo=hero.querySelector('.winner-photo img');
+    const fallback=stage.querySelector('img');
     const reduce=matchMedia('(prefers-reduced-motion: reduce)');
     if (!('IntersectionObserver' in window && 'ResizeObserver' in window)) return;
-    let draw, frame, last, visible=false, start, drag, unsupported=false;
-    let progress=0, offset=0, yaw=-.87, pitch=.2, x=0, y=0;
+    let draw, frame, last, visible=false, start, unsupported=false, layout;
+    let progress=0, offset=0, yaw=0, pitch=0, mouse, press, locked=false, open=0;
+    let touched=false, nudge=0;
+    const ink=liquid();
     function request() {
-      if (!unsupported && !frame && visible && !document.hidden && !reduce.matches) frame=requestAnimationFrame(render);
+      if (!unsupported && !frame && visible && !document.hidden && !reduce.matches && photo.naturalWidth && fallback.naturalWidth) frame=requestAnimationFrame(render);
     }
-    function resize() {
-      const size=Math.min(1280,Math.round(canvas.clientWidth*clamp(devicePixelRatio,1.34,2)));
-      if (!size || size===canvas.width) return;
-      canvas.width=canvas.height=size;
-      request();
+    function measure() {
+      const box=hero.getBoundingClientRect();
+      const stageBox=stage.getBoundingClientRect();
+      if (!box.width || !stageBox.width) return;
+      const ratio=Math.min(1.75,devicePixelRatio,Math.sqrt(1850000/(box.width*box.height)));
+      const w=Math.round(box.width*ratio), h=Math.round(box.height*ratio);
+      if (canvas.width!==w || canvas.height!==h) {canvas.width=w;canvas.height=h;}
+      layout={w:box.width,h:box.height,ratio,size:stageBox.width,
+        x:stageBox.x-box.x+stageBox.width/2,y:stageBox.y-box.y+stageBox.height/2};
     }
     function render(now) {
       frame=0;
       if (!visible || document.hidden || reduce.matches) return;
       if (!draw) {
-        try { draw=renderer(canvas); }
+        try { draw=renderer(canvas) || flatRenderer(canvas,fallback); }
         catch (err) { console.warn('Helmet preview',err.message); }
         if (!draw) { unsupported=true; return; }
-        resize();
       }
+      if (!layout) measure();
+      if (!layout) return;
+      const {w,h,ratio,size,x,y}=layout;
       const dt=clamp(now-(last??now-16),1,70);
       last=now;
-      // Let the route mask open before tracing the shell for the first time.
-      start??=document.getElementById('grid-ignition') ? Math.max(now,1040) : now;
-      const intro=smooth((now-start-150)/1210);
-      const turn=progress*2*pi*1.22;
-      const target=-.87+turn+offset+x*.38;
-      const tilt=.20+y*.16+.63*Math.sin(progress*pi)**4;
-      const rate=1-Math.exp(-dt/(drag?38:76));
-      yaw+=(target-yaw)*rate;
+      start??=document.getElementById('grid-ignition') ? Math.max(now,980) : now;
+      const time=(now-start)*.001;
+      const rate=1-Math.exp(-dt/94);
+      const close=smooth(progress/.26);
+      const target=locked?1:0;
+      open+=(target-open)*rate;
+      if (Math.abs(open-target)<.003) open=target;
+      const full=Math.max(open,close);
+      let point=mouse;
+      // Before the first gesture, demonstrate a diagonal sweep over the eyes.
+      if (!touched && time>=0 && progress===0) {
+        const phase=(time%5.8)/4;
+        if (phase<1) point={x:x+size*.276*Math.cos(phase*pi*1.43+.38),
+          y:y+size*(.155*Math.cos(phase*pi*2.48+.35)-.035)};
+      }
+      const dx=point?clamp((point.x-x)/(.47*size),-1,1):0;
+      const dy=point?clamp((point.y-y)/(.44*size),-1,1):0;
+      const inspect=smooth((progress-.25)/.75);
+      const facing=dx*.16*(1-close)+offset+inspect*pi*2.2;
+      const tilt=dy*.085*(1-close)+.58*Math.sin(inspect*pi)**4;
+      yaw+=(facing-yaw)*rate;
       pitch+=(tilt-pitch)*rate;
-      const scan=Math.max((1-intro)*.84,.56*Math.sin(progress*pi)**8);
-      draw(yaw+1.58*(1-intro),pitch,scan);
+      const radius=size*(.146+.009*Math.sin(time*2.5));
+      const field=ink(w,h,now,full<1?point:null,radius,full,{x,y});
+      draw({yaw,pitch,scanLine:.54*Math.sin(inspect*pi)**8,
+        expose:full===1?1:0,field,now,
+        x:x*ratio,y:y*ratio,size:Math.round(size*ratio)});
       stage.classList.add('rendered');
-      if (intro<1 || Math.abs(yaw-target)+Math.abs(pitch-tilt)>.0004) request();
+      if ((point && full<1) || !touched && progress===0 || now-nudge<800 || open!==target ||
+          Math.abs(yaw-facing)+Math.abs(pitch-tilt)>.0005) request();
     }
-    function reset() {
+    function clear() {
+      mouse=press=undefined;
+      nudge=performance.now();
+      request();
+    }
+    canvas.addEventListener('webglcontextlost',event=>{
+      event.preventDefault();
       stage.classList.remove('rendered');
       draw=undefined;
-      visible=false;
-    }
-    canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();reset();});
-    canvas.addEventListener('webglcontextrestored',()=>{visible=!!stage.getClientRects().length;request();});
+      unsupported=true;
+    });
+    canvas.addEventListener('webglcontextrestored',()=>{unsupported=false;request();});
     new IntersectionObserver(([entry])=>{
       visible=entry.isIntersecting;
-      if (visible) request();
-      else { x=y=0; }
-    }).observe(stage);
-    new ResizeObserver(resize).observe(stage);
+      if (visible) {layout=undefined;request();}
+      else clear();
+    }).observe(hero);
+    const observer=new ResizeObserver(()=>{layout=undefined;request();});
+    observer.observe(stage);
+    observer.observe(hero);
+    photo.addEventListener('load',request);
+    fallback.addEventListener('load',request);
     document.addEventListener('visibilitychange',request);
     reduce.addEventListener('change',request);
+    function trace(e) {
+      if (reduce.matches || !e.isPrimary) return;
+      const box=hero.getBoundingClientRect();
+      touched=true;
+      mouse={x:e.clientX-box.x,y:e.clientY-box.y};
+      if (press && Math.abs(e.clientX-press.x)>5) {
+        press.moved=true;
+        if (progress>.25) offset=press.start+(e.clientX-press.x)*pi*2/(layout?.size || box.width);
+      }
+      request();
+    }
+    hero.addEventListener('pointermove',trace,{passive:true});
+    hero.addEventListener('pointerleave',clear);
     canvas.addEventListener('pointerdown',e=>{
-      if (reduce.matches || e.button!==0 || !e.isPrimary) return;
+      if (!e.isPrimary || e.button!==0) return;
+      press={x:e.clientX,start:offset};
       canvas.setPointerCapture(e.pointerId);
-      drag={id:e.pointerId,initial:e.clientX,angle:offset};
-      start=-5000;
+      trace(e);
+    });
+    canvas.addEventListener('pointerup',e=>{
+      if (press && !press.moved && progress<.22) {
+        locked=!locked;
+        if (!locked) offset=0;
+      }
+      press=undefined;
+      if (e.pointerType!=='mouse') clear();
       request();
     });
-    canvas.addEventListener('lostpointercapture',()=>{drag=undefined;request();});
-    stage.closest('.hero').addEventListener('pointermove',e=>{
-      if (drag && drag.id===e.pointerId) offset=drag.angle+(e.clientX-drag.initial)*2*pi/canvas.clientWidth;
-      else if (e.pointerType==='mouse') {
-        x=e.clientX/innerWidth*2-1;
-        y=e.clientY/innerHeight*2-1;
-      } else return;
-      request();
-    },{passive:true});
-    stage.closest('.hero').addEventListener('pointerleave',()=>{x=y=0;request();});
+    canvas.addEventListener('pointercancel',clear);
     canvas.addEventListener('keydown',e=>{
-      if (!['ArrowLeft','ArrowRight','Home'].includes(e.key)) return;
+      if (!['ArrowLeft','ArrowRight','Home',' ','Enter','Escape'].includes(e.key)) return;
       e.preventDefault();
-      offset=e.key==='Home'?0:offset+(e.key==='ArrowLeft'?-1:1)*pi/6;
+      touched=true;
+      if (e.key.startsWith('Arrow')) {
+        locked=true;
+        offset=clamp(offset+(e.key==='ArrowLeft'?-1:1)*pi/12,-.52,.52);
+      } else {
+        locked=(e.key===' ' || e.key==='Enter') && !locked;
+        offset=0;
+      }
       request();
     });
     return value=>{
+      if (value!==progress) {
+        layout=undefined;
+        if (value>.25) {locked=false;offset=0;}
+      }
       progress=value;
-      if (value>0) start=-5000;
       request();
     };
   }
