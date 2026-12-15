@@ -96,3 +96,65 @@ jobs:
       - uses: actions/deploy-pages@v5.0.1
         id: final_attempt
         if: steps.retry.outcome == 'failure'
+
+  edgeone:
+    name: Publish F1 to EdgeOne Makers
+    needs: deploy
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: read
+    environment: edgeone-f1
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: github-pages
+          path: pages-output
+      - name: Check and unpack the existing Pages archive
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib, tarfile, shutil
+          root = pathlib.Path("public")
+          root.mkdir()
+          count = 0
+          with tarfile.open("pages-output/artifact.tar", "r:*") as src:
+              for member in src:
+                  name = pathlib.PurePosixPath(member.name)
+                  if member.isdir():
+                      continue
+                  if not member.isfile() or not name.parts or name.is_absolute() or ".." in name.parts:
+                      raise ValueError(f"Unexpected archive entry: {name}")
+                  if any(part.startswith(".") for part in name.parts) and str(name) != ".nojekyll":
+                      raise ValueError(f"Unexpected hidden file: {name}")
+                  if name.parts[0].lower() in {"edge-functions", "cloud-functions", "node-functions", "agents", "edgeone.json", "package.json", "node_modules"}:
+                      raise ValueError(f"Only static files may be deployed: {name}")
+                  count += 1
+                  if member.size > 25_000_000 or count > 20000:
+                      raise ValueError("Check Makers project limits before publishing")
+                  dest = root / name
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  with src.extractfile(member) as stream, dest.open("xb") as out:
+                      shutil.copyfileobj(stream, out)
+          for path in ["index.html", "style.css", "app.js"]:
+              if not (root / path).is_file() or not (root / path).stat().st_size:
+                  raise ValueError(f"Missing site file: {path}")
+          print(f"Validated {count} static files")
+          PY
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Install pinned EdgeOne CLI
+        run: npm install --global --no-audit --no-fund edgeone@1.7.8
+      - name: Deploy the same site to EdgeOne
+        shell: bash
+        env:
+          EDGEONE_API_TOKEN: ${{ secrets.EDGEONE_API_TOKEN }}
+          PROJECT: f1-cxtt
+        run: |
+          set -euo pipefail
+          test -n "$EDGEONE_API_TOKEN" || { echo "::error::Set EDGEONE_API_TOKEN in the edgeone-f1 environment"; exit 1; }
+          edgeone makers deploy ./public -n "$PROJECT" -t "$EDGEONE_API_TOKEN" -e production
