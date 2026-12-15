@@ -1,6 +1,5 @@
 export const circuitPhotoLimit = 12;
 const livePhotoLimit = 10;
-const mobileHeroMedia = '(max-width: 800px) and (orientation: portrait)';
 const photoCdn = 'https://media.formula1.com/image/upload/';
 const mobileFocus = {
   'qatar': 0.67, // Driver's helmet
@@ -54,94 +53,53 @@ export function circuitPhotoSelection(media, initialCover) {
   return { homePhotos, galleries };
 }
 
+// The winner, caption and hand-painted livery ship together. Do not change
+// the name automatically while the previous driver's helmet is on display.
 export function patchHeroMarkup(html) {
-  const initial = html.match(/<img\b[^>]*\bdata-hero-frame\b[^>]*\bsrc="([^"]+)"/)?.[1];
-  const portrait = mobileHeroPhoto(initial);
-  if (portrait && !/["<>\s]/.test(initial)) {
-    const hints = `<link rel="preload" as="image" fetchpriority="high" href="${portrait}" media="${mobileHeroMedia}">
-  <link rel="preload" as="image" fetchpriority="high" href="${initial}" media="not all and ${mobileHeroMedia}">`;
-    html = html.replace('</head>', hints + '\n</head>');
-  }
-  return html.replace(/<img\b[^>]*\bdata-hero-frame\b[^>]*>/g, frame => {
-    const mobile = mobileHeroPhoto(frame.match(/\ssrc="([^"]+)"/)?.[1]);
-    const srcset = mobile ? ` srcset="${mobile}"` : '';
-    return `<picture><source media="${mobileHeroMedia}"${srcset}>${frame}</picture>`;
-  });
+  const start = html.indexOf('<div class="hero-bg">');
+  const end = html.indexOf('</section>', start);
+  const controls = html.slice(start, end).match(/<div class="hero-actions">[\s\S]*?<\/div>/)?.[0];
+  const next = html.slice(start, end).match(/<a class="round-card"[\s\S]*?<\/a>/)?.[0];
+  if (start < 0 || end < 0 || !controls || !next) throw Error('Missing winner stage anchors');
+  const lines = Array.from({length:15},(_,i)=>`<path pathLength="1" transform="translate(0 ${i*21})" d="M-100 210 C170 84 325 175 523 140 S862 -89 1167 85 S1405 423 1750 230"/>`).join('');
+  return html.slice(0,start) + `<div class="driver-art" aria-hidden="true">
+          <b>3</b>
+          <svg viewBox="0 0 1600 900" preserveAspectRatio="none">
+            <g>${lines}</g><g transform="rotate(180 800 450)">${lines}</g>
+          </svg>
+        </div>
+        <div class="helmet-stage">
+          <img width="1152" height="1152" src="./ver-abu-dhabi.webp" alt="维斯塔潘的阿布扎比站头盔" fetchpriority="high">
+          <canvas width="768" height="768" tabindex="0" role="img" aria-label="维斯塔潘的头盔，左右拖动或按方向键旋转"></canvas>
+        </div>
+        <div class="hero-copy frame">
+          <div class="eyebrow"><b>P1</b><span>2026</span><span>阿布扎比大奖赛</span></div>
+          <h1 class="page-title" tabindex="-1">
+            <span class="sr-only" id="heroName">发车线</span>
+            <svg viewBox="0 0 650 238" role="img" aria-label="Max Verstappen">
+              <text x="7" y="111" textLength="263" lengthAdjust="spacingAndGlyphs">MAX</text>
+              <text x="2" y="225" textLength="631" lengthAdjust="spacingAndGlyphs">VERSTAPPEN</text>
+            </svg>
+          </h1>
+          <p><span>马克斯·维斯塔潘</span><i></i><span>红牛车队</span></p>
+          ${controls}
+        </div>
+        ${next}
+        <div class="hero-reel">
+          <span class="scroll-cue"><i></i><span>向下滚动</span></span>
+          <span class="rotate-cue"><span aria-hidden="true">↔</span> <span>拖动旋转</span></span>
+          <a class="hero-caption" id="heroCaption" href="https://www.formula1.com/en/racing/2026/united-arab-emirates" target="_blank" rel="noopener noreferrer">YAS MARINA <span>06.12.26</span> ↗</a>
+        </div>
+      ` + html.slice(end);
 }
 
 export function patchHeroPhoto(js) {
   const start = js.indexOf('  const initialHeroStamp=');
   const end = js.indexOf('  function activateMotion()', start);
-  if (start < 0 || end < 0) throw new Error('Home photo integration point unavailable');
-  return js.slice(0, start) + `  const heroRefreshInterval=60000;
-  const heroPortrait=matchMedia("${mobileHeroMedia}");
-  let featuredRound, featuredPhoto, loadingRound;
-
-  for (const frame of document.querySelectorAll("[data-hero-frame]")) {
-    const fallback=()=>{ if (heroPortrait.matches) frame.previousElementSibling.removeAttribute("srcset"); };
-    frame.addEventListener("error",fallback);
-    if (frame.complete && frame.currentSrc && !frame.naturalWidth) fallback();
-  }
-
-  function heroRound(now=Date.now()) {
-    const rounds=Object.entries(data.races).map(([key,race])=>{
-      const starts=Object.entries(race.sessions).filter(([type])=>type!=="grid").map(([,date])=>Date.parse(date)).filter(Number.isFinite);
-      return {key, start:Math.min(...starts)};
-    }).filter(round=>Number.isFinite(round.start)).sort((a,b)=>a.start-b.start);
-    return rounds.findLast(round=>round.start<=now) || rounds[0];
-  }
-
-  function syncHeroCaption() {
-    const en=window.F1_LOCALE.english();
-    const caption=qs("#heroCaption");
-    if (!featuredPhoto || !featuredRound) return;
-    const label=content.circuit[featuredRound.key]?.[en?1:0] || featuredRound.key;
-    caption.textContent=label+(en?" · Official circuit photo":" · 官方赛道精选");
-    caption.href=featuredPhoto.source;
-    caption.target="_blank";
-    caption.rel="noopener noreferrer";
-  }
-
-  async function refreshFeaturedPhoto() {
-    if (currentPage!=="home" || document.hidden) return;
-    const round=heroRound();
-    if (!round || round.start===featuredRound?.start || round.start===loadingRound) return;
-    const candidates=window.F1_CONTENT_EXTRAS.homePhotos?.[round.key] || [];
-    loadingRound=round.start;
-    try {
-      for (const photo of candidates) {
-        let mobile=photo.mobileImage;
-        const incoming=new Image();
-        incoming.fetchPriority="high";
-        incoming.src=(heroPortrait.matches && mobile) || photo.image;
-        try { await incoming.decode(); }
-        catch {
-          if (incoming.src===photo.image) continue;
-          mobile="";
-          incoming.src=photo.image;
-          try { await incoming.decode(); } catch { continue; }
-        }
-        if (currentPage!=="home" || document.hidden || heroRound()?.start!==round.start) return;
-        const first=qs("[data-hero-frame].active");
-        const second=qs("[data-hero-frame]:not(.active)");
-        if (mobile) second.previousElementSibling.srcset=mobile;
-        else second.previousElementSibling.removeAttribute("srcset");
-        second.src=photo.image;
-        second.alt="";
-        second.style.setProperty("--shot-position","50% 50%");
-        second.removeAttribute("aria-hidden");
-        second.classList.add("active");
-        first.classList.remove("active");
-        first.setAttribute("aria-hidden","true");
-        featuredRound=round;
-        featuredPhoto=photo;
-        syncHeroCaption();
-        return;
-      }
-    } finally {
-      if (loadingRound===round.start) loadingRound=undefined;
-    }
-  }
-
-` + js.slice(end);
+  if (start < 0 || end < 0) throw new Error('Home integration point unavailable');
+  return (js.slice(0,start) + js.slice(end))
+    .replace(/^\s*(?:refreshFeaturedPhoto\(\)|syncHeroCaption\(\)|document\.addEventListener\("visibilitychange",refreshFeaturedPhoto\)|setInterval\(refreshFeaturedPhoto,heroRefreshInterval\));/gm, '')
+    .replace(/  function revealHeroName\(\) \{[\s\S]*?(?=  function animateEntry)/, '')
+    .replace(/        revealLine\(hero\.querySelector\("\.hero-mark"\),28\);\s*revealHeroName\(\);/,
+      '        revealLine(hero.querySelector(".page-title"),65);');
 }

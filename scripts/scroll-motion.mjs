@@ -4,19 +4,12 @@ function setupScenes(hero, flow, frames, steps) {
   const stage = hero.parentElement;
   const nextCard = hero.querySelector('.round-card');
   const nextTitle = nextCard.querySelector('strong');
-  const photo = hero.querySelector('.hero-bg');
-  const ready = () => photo.classList.add('photo-ready');
-  for (const image of photo.querySelectorAll('img')) {
-    if (image.naturalWidth) ready();
-    else image.addEventListener('load', ready, {once:true});
-  }
+  const art = hero.querySelector('.driver-art');
+  const helmet = hero.querySelector('.helmet-stage');
+  const turn = window.F1_HELMET?.(helmet);
   const copy = hero.querySelector('.hero-copy');
   const credit = hero.querySelector('.hero-reel');
-  const line = hero.querySelector('.apex-line');
-  const path = line.querySelector('path');
-  const dot = line.querySelector('circle');
-  const distance = path.getTotalLength();
-  const small = matchMedia('(max-width: 760px)');
+  const small = matchMedia('(max-width: 760px) and (orientation: portrait)');
   const counter = flow.querySelector('.scene-index b');
   const blade = flow.querySelector('.scene-blade');
   const captions = steps.map(step => step.querySelector('.flow-copy'));
@@ -36,8 +29,9 @@ function setupScenes(hero, flow, frames, steps) {
   const disable = () => {
     previousProgress = undefined;
     stage.classList.toggle('scrub', !motionPreference.matches);
-    if (!motionPreference.matches) return;
-    for (const el of [copy, credit, photo, nextCard, ...captions, ...frames]) {
+    if (!motionPreference.matches) { updateMotion(); return; }
+    nextTitle.style.removeProperty('clip-path');
+    for (const el of [copy, credit, art, helmet, nextCard, ...captions, ...frames]) {
       el.inert = false;
       for (const key of ['clip-path','opacity','transform','visibility']) el.style.removeProperty(key);
     }
@@ -45,39 +39,65 @@ function setupScenes(hero, flow, frames, steps) {
   disable();
   motionPreference.addEventListener?.('change', disable);
 
-  // One continuous photograph. The mask moves while the image stays centred
-  // in the remaining pane, including on tall screens.
-  function opening(top, header, view, blend) {
+  // Older browsers without view timelines only measure the cards close to
+  // the viewport. Ignore the frequently replaced timing and radio entries.
+  let updateCards = () => {};
+  if (!CSS.supports('animation-timeline: view()') && 'IntersectionObserver' in window) {
+    const cards = new Set();
+    const selector = '.story-block,.news-card,.video-card,.chapter-block,.chapter-lead,.calendar-row,.weekend-session,.podium-card,.detail-section,.garage-section,.track-history li,.following-round,.rule-item,.circuit-console,.season-honours>a,.grid-car,.live-notes';
+    const io = new IntersectionObserver(entries => {
+      for (const {target,isIntersecting} of entries) {
+        if (isIntersecting) cards.add(target);
+        else cards.delete(target);
+      }
+      updateMotion();
+    }, {rootMargin:'60px 0px'});
+    const observe = el => {
+      if (el.matches(selector)) io.observe(el);
+      el.querySelectorAll(selector).forEach(card => io.observe(card));
+    };
+    const main = document.getElementById('main');
+    observe(main);
+    new MutationObserver(records => {
+      for (const {target,addedNodes} of records) {
+        if (target.closest('#live')) continue;
+        for (const el of addedNodes) if (el.nodeType === 1) observe(el);
+      }
+    }).observe(main,{childList:true,subtree:true});
+    updateCards = view => {
+      const changes = Array.from(cards, el => {
+        const top = el.getBoundingClientRect().top - Number(el.dataset.lift || 0);
+        return [el, Math.round(22 * range(top/view,.82,1))];
+      });
+      for (const [el,lift] of changes) {
+        if (Number(el.dataset.lift || 0) === lift) continue;
+        el.dataset.lift = lift;
+        el.style.setProperty('--card-lift', lift+'px');
+      }
+    };
+  }
+
+  function opening(top, header, blend) {
     if (motionPreference.matches) return;
-    const target = clamp((header - top) / Math.max(1, view * .84));
+    const target = clamp((header - top) / Math.max(1, stage.offsetHeight - hero.offsetHeight));
     const delta = target - previousProgress;
-    // Ease discrete wheel steps, but snap on a restored scroll position.
-    const progress = Math.abs(delta) < .48 && Math.abs(delta) > .0007 ? previousProgress + delta * blend : target;
+    const progress = Math.abs(delta) < .55 && Math.abs(delta) > .0005 ? previousProgress + delta*blend : target;
     previousProgress = progress;
-    const p = range(progress, .04, .94);
+    const out = range(progress, 0, .39);
+    const enter = range(progress, .54, .94);
+    const close = Math.sin(progress * Math.PI) ** 2;
     const portrait = small.matches;
-    const out = range(progress, 0, .41);
-    const enter = range(progress, .36, .9);
-    photo.style.transform = portrait ? `translate3d(0,${-21*p}%,0)` : `translate3d(${20*p}%,0,0)`;
-    const left = (portrait ? 4 : 23)*p;
-    const edge = (portrait ? 2 : 7)*p;
-    const cut = (portrait ? 5 : 9)*p;
-    const right = 100-left;
-    const y = portrait ? 25*p : edge;
-    photo.style.clipPath = `polygon(${left+cut}% ${y}%,${right}% ${y}%,${right}% ${100-y-cut}%,${right-cut}% ${100-y}%,${left}% ${100-y}%,${left}% ${y+cut}%)`;
+    turn?.(progress);
+    helmet.style.transform = `translate3d(${portrait ? 0 : -18*close}vw,${portrait ? 16*close : 3*close}svh,0) scale(${1+(portrait ? .20 : .10)*close-.13*enter})`;
+    art.style.transform = `translate3d(${-9*progress}%,0,0) scale(${1+.23*close})`;
+    art.style.opacity = 1-.74*enter;
     copy.style.opacity = credit.style.opacity = 1-out;
-    copy.style.transform = `translate3d(0,${-68*out}px,0)`;
+    copy.style.transform = `translate3d(${-12*out}%,${38*out}px,0)`;
     copy.inert = credit.inert = out === 1;
     nextCard.inert = enter < .7;
     nextCard.style.opacity = enter;
-    nextCard.style.transform = `translate3d(${-45*(1-enter)}px,0,0)`;
+    nextCard.style.transform = `translate3d(0,${50*(1-enter)}px,0)`;
     nextTitle.style.clipPath = `inset(0 ${100*(1-enter)}% 0 0)`;
-    const draw = range(progress, .09, 1);
-    line.style.opacity = range(progress, .05, .25);
-    path.style.strokeDashoffset = 1-draw;
-    const point = path.getPointAtLength(distance * draw);
-    dot.setAttribute('cx', point.x);
-    dot.setAttribute('cy', point.y);
     return progress !== target;
   }
 
@@ -105,13 +125,13 @@ function setupScenes(hero, flow, frames, steps) {
       frame.style.clipPath = front ? `polygon(${centre+5}% 0,100% 0,100% 100%,${centre-5}% 100%)` : 'none';
       frame.style.transform = `translate3d(${shift}%,0,0) scale(${scale})`;
       const offset = (slides[i].top - header)/Math.max(1, view-header);
-      const fade = range(Math.abs(offset), .20, .49);
+      const fade = range(Math.abs(offset), .13, .58);
       const caption = captions[i];
       caption.style.transform = `translate3d(${-6*fade}%,${-offset*(view-header)*.68}px,0)`;
       caption.style.opacity = 1-fade;
       const distance = Math.abs(offset);
       const detail = 1-range(distance, .08, .38);
-      caption.style.setProperty('--shutter', (range(distance, .3, .52)*108-4)+'%');
+      caption.style.setProperty('--shutter', (range(distance, .28, .57)*108-4)+'%');
       caption.style.setProperty('--cut', (1-range(distance, .12, .39))*100+'%');
       caption.style.setProperty('--lift', (1-detail)*30+'px');
       caption.style.setProperty('--detail', detail);
@@ -119,42 +139,13 @@ function setupScenes(hero, flow, frames, steps) {
     });
   }
 
-  if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(entries => {
-      for (const {target,isIntersecting} of entries) {
-        if (!isIntersecting) continue;
-        observer.unobserve(target);
-        target.classList.add('crossed');
-      }
-    }, {rootMargin:'0px 0px -5% 0px'});
-    const seen = new WeakSet();
-    const watch = root => {
-      for (const el of root.querySelectorAll('.grid-car,.honour-card,.season-honours > a,.circuit-console,.timing,.chapter-block-head h2,.news-card,.video-card,.news-detail figure,.story-image,.news-section,.news-body > p')) {
-        if (seen.has(el)) continue;
-        seen.add(el);
-        observer.observe(el);
-      }
-    };
-    watch(document);
-    // New pages and refreshed news lists replace cards in place.
-    const lists = document.querySelectorAll('#news,#video,#seasonHonours,#teamRail');
-    const changes = new MutationObserver(records => {
-      const parents = new Set(records.filter(r => [...r.addedNodes].some(n => n.nodeType === 1)).map(r => r.target));
-      for (const parent of parents) watch(parent);
-    });
-    for (const list of lists) changes.observe(list,{childList:true,subtree:true});
-  }
   // A lazy image can finish decoding after the last scroll event.
   for (const frame of frames) frame.addEventListener('load', () => updateMotion());
-  return { opening, chapters };
+  return { opening, chapters, updateCards };
 }
 
 export function patchScroll(app, html, replace) {
-  const card = `      <svg class="apex-line" aria-hidden="true" viewBox="0 0 1200 260" preserveAspectRatio="none">
-        <path pathLength="1" d="M-10 227 C320 214 364 222 500 154 L725 41 C796 5 846 52 793 104 L753 143 C703 193 757 231 840 199 L1170 58"/>
-        <circle r="7" cx="-10" cy="227"/>
-      </svg>
-      <a class="round-card" inert><span class="round-no" aria-hidden="true"></span><small></small><strong></strong><em></em><time></time></a>`;
+  const card = `      <a class="round-card" inert><span class="round-no" aria-hidden="true"></span><small></small><strong></strong><em></em><time></time></a>`;
   const markup = (from,to) => { html = replace(html,from,to,'index.html'); };
   const edit = (from,to) => { app = replace(app,from,to,'app.js'); };
   markup('<section class="hero"','<div class="hero-scroll"><section class="hero"');
@@ -169,10 +160,17 @@ export function patchScroll(app, html, replace) {
       ticking=false;
       const elapsed = previousFrame === undefined ? 16 : Math.min(64, now-previousFrame);
       previousFrame = now;
-      const blend = 1-Math.exp(-elapsed/62);`);
+      if (motionPreference.matches) return;
+      const blend = 1-Math.exp(-elapsed/48);`);
+  edit('const blend=clamp((ratio-.26)/.48,0,1);','const blend=clamp((ratio-.075)/.85,0,1);');
+  edit('if (!supportsMotion) return;\n    const hero=qs(".hero");','const hero=qs(".hero");');
   edit('position+(input-position)*.24', 'position+(input-position)*blend');
   edit('if(home) hero.style.setProperty("--parallax",clamp(-heroTop*.16,0,58)+"px");',
-    'if(home && heroTop > -2*view && scenes.opening(heroTop,headerHeight,view,blend)) schedule();');
+    'scenes.updateCards(view);\n      if(home && heroTop > -2*view && scenes.opening(heroTop,headerHeight,blend)) schedule();');
+  const observer = app.indexOf('    if ("IntersectionObserver" in window) {',app.indexOf('  function activateMotion()'));
+  const render = app.indexOf('    let previousFrame;',observer);
+  if (observer<0 || render<0) throw Error('Missing motion loop');
+  edit(app.slice(observer,render),'    motionPreference.addEventListener?.("change",schedule);\n');
   const from=app.indexOf('      // Keep an opaque frame underneath');
   const to=app.indexOf('      flow.style.setProperty("--flow-progress"',from);
   if(from<0||to<0) throw new Error('Season flow renderer changed');

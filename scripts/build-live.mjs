@@ -47,6 +47,7 @@ async function installDashboard() {
   addAfter('  <link rel="stylesheet" href="./style.css">', '\n  <link rel="stylesheet" href="./live.css">');
   addAfter('  <link rel="stylesheet" href="./live.css">', '\n  <link rel="stylesheet" href="./circuit-sectors.css">');
   addAfter('  <link rel="stylesheet" href="./circuit-sectors.css">', '\n  <link rel="stylesheet" href="./home.css">');
+  addBefore('  <script defer src="./app.js"></script>', '  <script defer src="./helmet.js"></script>\n');
   addBefore('  <script defer src="./app.js"></script>',
     '  <script defer src="./circuit-sectors.js"></script>\n  <script defer src="./breaking-news.js"></script>\n  <script defer src="./positions.js"></script>\n  <script defer src="./translation.js"></script>\n  <script defer src="./live.js"></script>\n  <script defer src="./regulations.js"></script>\n');
   addBefore('      <a href="#/weekend" data-nav="weekend" class="nav-weekend">',
@@ -87,13 +88,15 @@ async function installDashboard() {
   ({ app: routes, html } = patchCalendar(routes, html, replaceOnce));
   ({ app: routes, html } = patchTransition(routes, html, replaceOnce));
   const localeAnchor = '比赛周末|Race Weekend\n';
-  const labels = replaceOnce(locale, localeAnchor, localeAnchor + translations + championshipTranslations + calendarTranslations, 'locale.js')
+  const homeLabels = '\n向下滚动|Scroll down\n拖动旋转|Drag to rotate\n维斯塔潘的阿布扎比站头盔|Verstappen’s Abu Dhabi helmet\n维斯塔潘的头盔，左右拖动或按方向键旋转|Verstappen’s helmet. Drag or use the arrow keys to rotate.\n';
+  const labels = replaceOnce(locale, localeAnchor, localeAnchor + translations + championshipTranslations + calendarTranslations + homeLabels, 'locale.js')
     .replaceAll('规则速查|', '规则查询|');
 
   await Promise.all([
     ...[['index.html', html], ['app.js', routes], ['locale.js', labels]].map(([file, content]) => writeFile(join(site, file), content)),
     ...['breaking-news.js', 'positions.js', 'translation.js', 'radio-transcriber.js', 'live.js', 'regulations.js', 'live.css', 'circuit-sectors.js', 'circuit-sectors.css'].map(file => copyFile(join(sources, file), join(site, file))),
     copyFile(join(root, 'home', 'hero.css'), join(site, 'home.css')),
+    ...['helmet.js','ver-abu-dhabi.webp'].map(file => copyFile(join(root, 'home', file), join(site, file))),
   ]);
 }
 
@@ -109,7 +112,7 @@ async function previousSnapshot() {
 async function versionAssets() {
   const index = join(site, 'index.html');
   let page = await readText(index);
-  for (const file of ['live.css', 'circuit-sectors.css', 'home.css', 'content-data.js', 'circuit-sectors.js', 'breaking-news.js', 'positions.js', 'translation.js', 'live.js', 'regulations.js', 'locale.js', 'video.js', 'app.js']) {
+  for (const file of ['live.css', 'circuit-sectors.css', 'home.css', 'helmet.js', 'ver-abu-dhabi.webp', 'content-data.js', 'circuit-sectors.js', 'breaking-news.js', 'positions.js', 'translation.js', 'live.js', 'regulations.js', 'locale.js', 'video.js', 'app.js']) {
     const content = await readFile(join(site, file));
     if (file.endsWith('.js')) new Script(content.toString('utf8'), { filename: file });
     const hash = createHash('sha256').update(content).digest('hex').slice(0, 12);

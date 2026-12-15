@@ -76,11 +76,11 @@ function createPageTransition(preference) {
   function intro() {
     if (!ignition || skip()) return finish();
     for (const type of ['pointerdown','wheel','keydown','touchstart']) window.addEventListener(type, interrupt,{passive:true});
-    const image = document.querySelector('#home:not([hidden]) [data-hero-frame].active');
+    const image = document.querySelector('#home:not([hidden]) .helmet-stage img');
     const ready = image?.decode?.().catch(() => {}) ?? Promise.resolve();
     const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
     // The CSS starts before the deferred bundles. Never wait on an external
-    // photo past the deadline or block access to a deep link.
+    // asset past the deadline or block access to a deep link.
     Promise.all([pause(Math.max(0, 940 - performance.now())), Promise.race([ready, pause(1200)])]).then(() => {
       if (!ignition.isConnected || skip() || performance.now() >= 3250) return clearIntro();
       clearIntro();
@@ -112,7 +112,7 @@ function createPageTransition(preference) {
     cancelAnimationFrame(frame);
     reveal = null;
     pending = commit;
-    duration = detail ? 710 : 1110;
+    duration = detail ? 450 : 730;
     started = performance.now();
     frame = requestAnimationFrame(paint);
   };

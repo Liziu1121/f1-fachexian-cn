@@ -3,14 +3,13 @@ import { createServer } from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
-import { photoIdentity } from './home-photo.mjs';
 import { mirrorCalendar } from './live-data.mjs';
 
-const snapshotPath = '.live-cache/home-photo-checks.json';
+const snapshotPath = '.live-cache/home-helmet-checks.json';
 const now = Date.now();
 const day = 24 * 3600_000;
 const [schedule, previous] = await Promise.all([
-  readFile('public/data.js', 'utf8').then(mirrorCalendar),
+  readFile(join(process.env.F1_PREVIEW_DIR || 'public', 'data.js'), 'utf8').then(mirrorCalendar),
   readFile(snapshotPath, 'utf8').then(JSON.parse, error => {
     if (error.code === 'ENOENT') return {};
     throw error;
@@ -25,7 +24,7 @@ const pending = schedule.filter(session => session.startsAt <= now &&
 if (process.argv.includes('--pending')) {
   console.log(pending.length > 0);
   if (!previous.startedAt) await writeFile(snapshotPath, JSON.stringify({ startedAt: now - 3600_000, checked }));
-} else if (!pending.length) {
+} else if (!pending.length && !process.argv.includes('--smoke')) {
   if (!previous.startedAt) await writeFile(snapshotPath, JSON.stringify({ startedAt: now, checked }));
 } else {
   const { chromium } = createRequire(import.meta.url)(process.env.F1_PLAYWRIGHT);
@@ -33,9 +32,9 @@ if (process.argv.includes('--pending')) {
     try {
       const pathname = new URL(request.url, 'http://localhost').pathname;
       const file = pathname === '/' ? 'index.html' : pathname.slice(1);
-      const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', json: 'application/json' };
+      const types = { html: 'text/html', css: 'text/css', webp: 'image/webp', js: 'text/javascript', json: 'application/json' };
       response.setHeader('Content-Type', types[file.split('.').at(-1)] || 'application/octet-stream');
-      response.end(await readFile(join('public', file)));
+      response.end(await readFile(join(process.env.F1_PREVIEW_DIR || 'public', file)));
     } catch {
       response.writeHead(404).end();
     }
@@ -48,29 +47,31 @@ if (process.argv.includes('--pending')) {
   try {
     const browser = await chromium.launch({ executablePath: process.env.F1_CHROME || undefined });
     try {
-      for (const session of pending) {
+      for (const session of process.argv.includes('--smoke') ? [{ location: 'Home', name: 'preview', startsAt: now }] : pending) {
         const pages = [320, 390, 430].map((width, index) => ({ width, height: [568, 844, 932][index] }));
         for (const viewport of pages) {
           const page = await browser.newPage({ viewport, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
           try {
             await page.clock.setFixedTime(session.startsAt + 1000);
             await page.goto(root, { waitUntil: 'domcontentloaded', timeout: 15_000 });
-            await page.waitForFunction(() => {
-              const image = document.querySelector('[data-hero-frame].active');
-              return image?.naturalWidth > 0 && document.querySelector('#heroCaption')?.textContent.includes('官方赛道精选');
-            }, null, { timeout: 15_000 });
-            const state = await page.locator('[data-hero-frame].active').evaluate(image => {
-              const css = getComputedStyle(image);
-              return { original: image.src, variant: image.currentSrc, fit: css.objectFit, position: css.objectPosition,
-                height: image.clientHeight, width: image.clientWidth, naturalWidth: image.naturalWidth,
-                naturalHeight: image.naturalHeight, blurredBackdrop: Boolean(document.querySelector('.hero-mobile-backdrop')) };
-            });
-            assert.equal(state.fit, 'cover');
-            assert.equal(state.position, '50% 50%');
-            assert(!state.blurredBackdrop && state.width >= viewport.width - 1 && state.height >= viewport.height - 73);
-            assert.notEqual(state.original, state.variant);
-            assert.equal(photoIdentity(state.original), photoIdentity(state.variant));
-            assert(state.naturalHeight > state.naturalWidth && /g_(?:xy_center|auto:subject)/.test(state.variant));
+            await page.waitForFunction(() => document.querySelector('.helmet-stage img')?.naturalWidth > 0);
+            for (const lang of ['zh-CN','en']) {
+              if (lang === 'en') await page.locator('#language').click();
+              const state = await page.evaluate(() => {
+                const photo = document.querySelector('.helmet-stage img');
+                const rect = selector => document.querySelector(selector).getBoundingClientRect();
+                return { lang:document.documentElement.lang, visible:getComputedStyle(photo).visibility,
+                  helmet:photo.getBoundingClientRect(), copy:rect('.hero-copy'), actions:rect('.hero-actions'),
+                  reel:rect('.hero-reel'), navigation:rect('.top'), overflow:document.documentElement.scrollWidth-innerWidth,
+                  oldCover:Boolean(document.querySelector('[data-hero-frame]')) };
+              });
+              assert.equal(state.lang,lang);
+              assert.equal(state.visible,'visible');
+              assert(!state.oldCover && state.overflow <= 1);
+              assert(state.helmet.width >= 140 && state.helmet.top >= state.navigation.bottom-1);
+              assert(state.helmet.bottom <= state.copy.top+1 && state.actions.bottom < state.reel.top);
+              assert(state.reel.bottom <= viewport.height+1);
+            }
           } catch (error) {
             const name = `home-photo-${session.startsAt}-${viewport.width}.png`;
             await page.screenshot({ path: name, timeout: 4000 }).catch(() => {});
@@ -79,10 +80,11 @@ if (process.argv.includes('--pending')) {
             await page.close();
           }
         }
+        if (process.argv.includes('--smoke')) { console.log('Bilingual mobile helmet preview verified.'); continue; }
         checked[sessionId(session)] = session.startsAt;
         await writeFile(snapshotPath, JSON.stringify({ startedAt: previous.startedAt ?? now - 3600_000,
           checked: Object.fromEntries(Object.entries(checked).filter(([, time]) => time > now - 14 * day)) }));
-        console.log(`Mobile homepage photo verified for ${session.location} ${session.name}.`);
+        console.log(`Mobile helmet verified for ${session.location} ${session.name}.`);
       }
     } finally {
       await browser.close();
