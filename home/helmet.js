@@ -52,77 +52,133 @@
       fn();
       ctx.restore();
     }
+    // Proportions taken from the Schuberth 2026 front/side views. The
+    // centre of this texture is the chin, the seam is behind the neck.
+    function emblem(x,y,size,side) {
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.scale(size*side,size);
+      const shape='M-151 -56 Q-180 -72 -159 -80 L-146 -76 Q-161 -72 -143 -59 Q-117 -91 -53 -98 Q-23 -102 -9 -84 L28 -62 Q51 -29 58 5 L85 26 Q98 30 83 36 L64 31 Q71 43 57 42 L26 29 10 34 -12 31 -9 17 -25 11 -11 -2 -34 1 -25 22 -34 42 -67 52 -83 51 -100 27 -96 20 -80 18 -67 35 -48 26 -54 12 -64 6 Q-107 2 -115 10 L-123 30 -160 54 -171 69 -184 65 -181 53 -192 58 -185 39 -157 9 -160 -16 Q-179 -10 -178 -26 Q-181 -40 -151 -56Z';
+      path(shape,white,10);
+      path(shape,red);
+      path('M-127 -25 Q-131 13 -107 4 L-124 3 -131 21 -155 36 -168 53 -176 50 -150 28 -136 13Z M-45 -75 Q-32 -86 -32 -53 Q-36 -72 -45 -75 M18 -4 Q32 -36 44 -2 Q30 -14 18 -4 M-12 20 L7 6 0 22 M32 5 Q42 21 76 35 L57 32 50 34 40 26Z',white);
+      ctx.restore();
+    }
+    function three(x,y,scale) {
+      ctx.save();
+      ctx.translate(x,y);ctx.scale(scale,scale);
+      path('M-45 -45 H70 L24 0 44 0 -12 55 H-83 L-58 29 H-19 L3 9 H-23 L12 -26 H-67Z',blue);
+      ctx.restore();
+    }
+    function screw(x,y,r) {
+      for (const [scale,color] of [[1,'#858da3'],[.92,'#f5f2de'],[.79,'#b4b6c0'],[.59,'#5e6470'],[.47,'#ecedea'],[.27,black]]) disk(x,y,r*scale,color);
+      box(x-r*.21,y-r*.045,r*.42,r*.09,'#7b8288');
+    }
     box(-1024,0,2048,1024,white);
     if (crown) {
-      ctx.translate(0,497);
-      ctx.scale(.88,1.16);
-      for (const [radius,color] of [[340,navy],[334,white],[328,red],[319,white],[309,'#cf1222'],[286,red]]) disk(0,0,radius,color);
-      sides(() => {
-        path('M0 290 L25 257 62 270 98 209 72 232 102 171 129 239 169 206 162 173 230 123 195 125 261 53 239 41 280 -18 219 -20 238 -96 179 -83 175 -166 146 -142 92 -229 0 -276',white,12);
-        path('M0 169 L73 107 67 74 122 113 193 36 168 47 209 -3 149 2 178 -67 104 -50 128 -130 69 -118 0 -208','#ae0d21');
-        path('M3 267 L27 243 60 254 78 218 47 242 22 231 0 247',white);
+      ctx.translate(0,485);
+      ctx.scale(.92,1.17);
+      for (const [radius,color] of [[344,'#a2a7b5'],[339,white],[331,red],[325,white],[313,'#ba0913'],[293,'#ee1016']]) disk(0,0,radius,color);
+      sides(()=>{
+        path('M0 300 L21 282 43 298 62 274 93 288 122 240 149 247 223 168 181 156 242 126 268 56 228 72 Q301 20 281 -70 L251 -60 Q276 -142 208 -206 L200 -170 159 -223 100 -237 95 -276 0 -299',white,12);
+        path('M0 -267 L88 -174 132 -206 198 -127 195 -72 170 -21 213 75 116 170 61 109 0 214','#b20714');
+        path('M0 297 L19 272 33 291 56 261 75 286 106 152 64 70 36 118 0 85Z',white);
+        path('M0 264 L22 242 32 251 56 212 72 229 82 180 63 102 41 154 27 124 0 150Z',red);
+        path('M114 128 L177 184 227 138 162 99 202 95 139 37',white,10);
       });
-      // The small memorial on the crown was specific to Yas Marina, 2026.
-      const heart = 'M0 -175 C-54 -119 -150 -70 -150 24 C-150 117 -46 132 0 75 C52 133 150 112 150 24 C150 -70 54 -119 0 -175Z';
-      path(heart,black,33);
-      path(heart,white,13);
-      path(heart,'#d7192b');
-      path('M-200 -123 L-165 -79 -201 -40 H201 L165 -79 200 -123Z',black);
-      box(-165,-103,330,50,white);
-      label('JOHAN',0,30,154,62,black);
-      label('ALWAYS IN OUR HEARTS',0,-68,264,26,black);
-      label('3',0,-349,102,92,blue,'italic 900');
+      // In a top view looking from the rear, the front of the car is up.
+      ctx.rotate(pi);
+      ctx.translate(0,19);
+      ctx.scale(1.19,.687);
+      const heart='M0 180 L-146 17 Q-186 -22 -147 -66 L-97 -114 Q-62 -142 -24 -103 L0 -79 24 -103 Q62 -142 97 -114 L147 -66 Q186 -22 146 17Z';
+      path(heart,black,36);
+      path(heart,white,15);
+      path(heart,'#e51118');
+      label('JOHAN',0,20,155,66,black);
+      path('M-205 43 H205 L171 116 H-171Z',black);
+      path('M-179 54 H179 L155 100 H-155Z',white);
+      label('ALWAYS IN OUR HEARTS',0,89,274,32,black);
       return canvas;
     }
 
-    // Continuous UV across the chin. Each side has independent, legible type.
-    box(-1024,184,2048,7,blue);
-    box(-1024,197,2048,4,red);
-    box(-1024,205,2048,407,navy);
-    box(-1024,603,2048,20,blue);
-    box(-1024,633,2048,5,navy);
-    box(-1024,659,2048,363,red);
-    sides(() => {
-      disk(491,389,191,white);
-      disk(491,389,183,gold);
-      path('M0 364 L154 332 287 367 394 571 263 700 0 728',navy);
-      path('M0 631 L196 625 386 556 266 686 0 747',white);
-      path('M0 662 L210 644 367 579 262 702 0 765',red);
-      path('M0 805 L207 745 419 631 283 752 1024 662 V1024 H0',white);
-      path('M0 838 L251 771 431 701 1024 692 V1000 H0',navy);
-      path('M0 856 L164 806 268 814 508 738 1024 735 V950 L427 911 0 960',blue);
-      path('M0 882 L165 833 252 843 210 864 565 790 1024 770 V935 L705 936 380 901 0 987',white);
-      path('M0 924 L210 877 186 902 404 848 418 861 623 849 1024 862 V940 L438 926 0 981',red);
-      path('M0 958 L234 908 216 931 610 898 1024 913 V1000 H0',navy);
-      // Charging bull silhouette, drawn directly on the curved shell.
-      const bull = 'M243 333 Q273 351 270 320 L256 291 298 310 312 287 353 290 349 263 396 272 Q432 240 473 253 L500 263 548 235 596 256 626 251 665 214 662 232 636 265 598 273 627 314 673 320 709 365 733 353 704 383 649 346 609 346 664 412 689 429 653 426 622 399 551 375 529 341 486 362 471 397 437 417 431 459 398 475 395 462 411 442 399 398 416 371 388 379 356 420 305 434 290 414 311 394 325 360 287 353 257 372Z';
-      path(bull,white,14);
-      path(bull,'#d91327');
-      path('M344 360 L388 319 355 335 373 311 324 349 M472 282 L433 302 443 316 388 351 418 345 399 366 463 340 480 310 521 300 565 274 513 287', '#9e0b1f');
-      path('M307 366 L338 352 325 370 M514 317 L557 274 540 303 598 328 570 321 594 351',gold);
-      path('M0 227 L42 203 68 241 98 228 78 273 H0',red);
-      for (let i=0;i<4;i++) {
-        const x = 22+i*33;
-        path(`M${x} 855 l23 -6 -11 -54 -23 5Z`,black);
-        path(`M${x} 855 l23 -6`,'#cdd4e9',3);
-      }
-      for (const [r,c] of [[29,white],[25,'#41434d'],[19,'#16192c'],[12,'#b5b6bf'],[6,black]]) disk(647,682,r,c);
+    box(-1024,115,2048,5,red);
+    box(-1024,219,2048,7,blue);
+    box(-1024,238,2048,8,'#818292');
+    box(-1024,246,2048,446,'#102d9c');
+    box(-1024,659,2048,195,white);
+    box(-1024,865,2048,159,navy);
+    sides(()=>{
+      // Cheek panels and metallic red facets.
+      path('M0 692 L230 643 470 598 690 527 800 678 1024 660 V890 L255 926 0 1000Z',white);
+      path('M42 681 L225 624 310 760 638 850 233 814 211 765 212 864 127 924 47 752Z',red);
+      path('M43 711 L115 754 215 645 192 726 117 785 69 763 115 808 185 756 144 878 94 823Z','#ad0610');
+      path('M55 691 L149 691 111 748Z','#fc2818');
+      path('M63 790 L123 755 113 790Z','#1f2333');
+      for (let j=0;j<6;j++) path(`M${70+j*8} ${786-j*5} l5 ${3+j*5}`,'#c4c4ca',1.7);
+      path('M215 741 L286 689 385 712 346 789 282 782 310 765 348 765 363 728 286 717 248 755Z',blue);
+      path('M0 983 Q410 830 563 840 T1024 793 L1024 1024 H0Z',navy);
+      path('M0 968 Q310 906 467 843 Q740 893 820 865 L1024 860 L1024 916 Q485 923 0 1014Z','#1432a3');
+      path('M0 981 Q222 938 470 852 L763 855 1024 830',black,18);
+      path('M0 991 Q297 1010 670 950 L1024 901 V1024 H0Z',black);
+      path('M1024 265 L748 220 555 239 575 533 766 671 1024 692Z',white);
+      path('M945 655 L778 615 643 538 722 279 941 271 850 489Z','#aa0713');
+      path('M872 637 L712 579 840 378Z',red);
+      ctx.save();
+      ctx.translate(556,401);
+      ctx.scale(.78,1.11);
+      disk(0,0,151,white);
+      disk(0,0,145,gold);
+      ctx.restore();
+      ctx.save();
+      ctx.translate(642,396);
+      ctx.scale(.76,1.38);
+      emblem(0,0,1,-1);
+      ctx.restore();
+      screw(602,789,46);
+      path('M0 98 L190 62 157 363 H0Z','#8c96af');
+      path('M0 97 L185 63 150 353 H0Z',white);
     });
-    disk(0,256,42,gold);
-    box(-1024,969,2048,55,'#0b0e17');
-    box(-1024,967,2048,3,'#80848d');
+    disk(0,180,39,gold);
+    emblem(-37,178,.35,1);
+    emblem(37,178,.35,-1);
+    label('Red Bull',0,290,239,76,'#d51220');
     for (const sign of [-1,1]) {
-      label('Heineken   ★   0.0',sign*515,171,395,54,navy);
-      label('Red Bull',sign*624,552,247,88,white);
-      label('Red Bull',sign*624,549,243,82,'#cb1027');
-      label('Mobil 1',sign*522,680,144,44,black);
-      label('V I S A',sign*771,533,158,54,white,'italic 900');
-      label('SCHUBERTH',sign*356,880,158,28,navy);
-      label('3',sign*865,373,151,176,white,'italic 900');
+      const sx=sign*510;
+      label('Heineken',sx-64,202,213,65,navy,'bold');
+      label('★',sx+67,202,45,58,red);
+      label('–0.0–',sx+148,202,95,53,navy);
+      label('Ford',sign*292,309,92,41,white,'italic 600');
+      label('RACING',sign*292,335,87,22,white);
+      label('viaplay',sign*303,756,102,34,black,'italic 600');
+      label('MAXVERSTAPPEN',sign*474,810,151,22,black,'italic 600');
+      ctx.save();
+      ctx.translate(sign*595,708);
+      ctx.font='900 169px Arial';
+      ctx.scale(.46,1);
+      ctx.lineWidth=23;
+      ctx.strokeStyle=white;
+      ctx.lineJoin='round';
+      ctx.textAlign='center';
+      ctx.strokeText('Red Bull',0,0);
+      ctx.fillStyle='#d00815';
+      ctx.fillText('Red Bull',0,0);
+      ctx.restore();
     }
-    box(-136,678,272,44,red);
-    label('VERSTAPPEN.COM',0,711,256,28,white);
-    label('ORACLE',0,995,158,25,white,'600');
+    // Front chin and seam-spanning rear insignia.
+    disk(0,865,35,black);
+    disk(0,865,20,white);
+    box(0,824,43,40,white); box(1,846,20,19,black);
+    label('Gate',0,952,131,53,black);
+    for (const x of [-1024,1024]) {
+      ctx.save();ctx.translate(x,0);
+      box(-121,118,242,102,white);
+      three(0,174,.84);
+      label('SCHUBERTH',0,278,163,21,black);
+      path('M-113 571 L-58 571 0 623 57 571 H113 L0 672Z M-100 659 H-37 L-56 641 H-72Z M100 659 H37 L56 641 H72Z',navy);
+      label('VERSTAPPEN.COM',0,706,200,22,blue,'italic 900');
+      for(let i=0;i<4;i++)label('★',(i-1.5)*50,536+Math.abs(i-1.5)*14,43,54,'#b08c56');
+      ctx.restore();
+    }
     return canvas;
   }
 
@@ -131,37 +187,42 @@
     canvas.width = 2048;
     canvas.height = 512;
     const c = canvas.getContext('2d');
-    c.fillStyle = '#0a0e1a';
-    c.fillRect(0,0,2048,512);
-    c.fillStyle = '#f7fafa';
-    c.fillRect(0,120,2048,360);
-    c.fillStyle = '#050508';
-    c.fillRect(0,125,2048,351);
     c.translate(1024,0);
-    c.textAlign = 'center';
-    c.fillStyle = '#fff';
+    c.fillStyle='#06091d';
+    c.fillRect(-1024,0,2048,512);
+    c.fillStyle='#191a3a';
+    c.fillRect(-1024,4,2048,100);
+    c.fillStyle='#adb2c2';
+    c.fillRect(-1024,106,2048,4);
+    c.fillStyle='#0c1660';
+    c.fillRect(-1024,461,2048,46);
+    c.fillStyle='#05061b';
+    c.fillRect(-1024,111,2048,350);
+    c.textAlign='center';
+    c.fillStyle='#fff';
     c.save();
-    c.scale(1.31,.95);
-    c.font = '600 106px Arial';
-    c.fillText('O R A C L E',0,98);
+    c.scale(1.67,.86);
+    c.font='500 132px Arial';
+    c.fillText('ORACLE',0,109,600);
     c.restore();
+    c.font='italic 900 26px Arial';
+    c.fillText('VERSTAPPEN.COM',0,495);
     for (const sign of [-1,1]) {
-      c.fillStyle = 'white';
-      c.fillRect(sign*534-85,18,170,78);
-      c.fillStyle = '#131835';
-      c.font = 'bold 40px Arial';
-      c.fillText('Mobil 1',sign*534,70);
-      for (const [r,color] of [[97,'#080b18'],[88,'#575f77'],[80,'#12162a'],[56,'#080b16'],[42,'#a9acb4'],[30,'#424451'],[19,'#12131b']]) {
+      c.fillStyle='#f8f7f7';
+      c.fillRect(sign*802-217,4,434,99);
+      c.fillStyle='#121c54';
+      c.font='900 55px Arial';
+      c.fillText('Mobil 1',sign*750,72);
+      c.fillStyle='white';
+      c.font='bold 31px Arial';
+      c.fillText('TAG Heuer',sign*373,495);
+      c.font='italic 24px cursive';
+      c.fillText('Max',sign*620,494);
+      for(const [r,color] of [[43,'#070d23'],[37,'#787ea3'],[31,'#c9cbe9'],[24,'#1d2854'],[12,'#9195ab']]) {
         c.beginPath();
-        c.arc(sign*891,250,r,0,pi*2);
-        c.fillStyle = color;
-        c.fill();
+        c.arc(sign*800,382,r,0,pi*2);
+        c.fillStyle=color;c.fill();
       }
-      c.fillStyle = '#ccd2e4';
-      c.fillRect(sign*891-20,247,40,6);
-      c.beginPath();
-      c.arc(sign*710,355,20,0,pi*2);
-      c.fill();
     }
     return canvas;
   }
@@ -186,10 +247,10 @@
         const n=(next[k]-p[k])/(next[0]-p[0]);
         return p[k]+smooth(f)*(q[k]-p[k])+(q[0]-p[0])*f*(1-f)*(m*(1-f)-n*f);
       };
-      const width=curve(1), face=Math.cos(a);
+      const width=curve(1)*.847, face=Math.cos(a);
       const depth=curve(face>0?2:3);
       const rim=.013*smooth((t-.954)*120);
-      return [Math.sin(a)*(width+lift+rim),.92-1.69*t-.12*face*t**3,
+      return [Math.sin(a)*(width+lift+rim),.92-1.72*t-(face>0 ? .104 : .055)*face*t**3,
         face*(depth+lift+rim)-.045];
     }
     const vertices=[], indices=[];
@@ -200,7 +261,7 @@
         const diff=(a,b)=>a.map((n,k)=>n-b[k]);
         const [a,b,c]=diff(point(u+.002,v),point(u-.002,v));
         const [d,e,f]=diff(point(u,Math.max(0,v-.015)),point(u,Math.min(1,v+.015)));
-        vertices.push(...p,b*f-c*e,c*d-a*f,a*e-b*d,u,v,kind);
+        vertices.push(...p,b*f-c*e,c*d-a*f,a*e-b*d,u,kind===0?v**1.4:v,kind);
         if (i<nu && j<nv) {
           const k=base+j*(nu+1)+i;
           indices.push(k,k+1,k+nu+1,k+nu+1,k+1,k+nu+2);
@@ -210,21 +271,42 @@
     grid(0,128,82,(u,v)=>body((u-.5)*2*pi,.00001+.99999*v**1.4));
     grid(1,88,30,(u,v)=>{
       const x=u*2-1;
-      const a=x*(1.63-.136*(v*2-1)**4);
-      const t=.292+.304*v+(.018-.081*v)*x*x-.045*smooth((Math.abs(x)-.68)/.32)*v;
-      return body(a,t,.016+.036*Math.sin(v*pi)**.45);
+      // Lower edge sweeps up to the tear-off screws, leaving a deep
+      // central viewing area below the sponsor strip.
+      const a=x*(1.45-.13*(v*2-1)**4);
+      const top=.305+.037*Math.sin(x*pi*.86)**2;
+      const bottom=.681-.091*x*x-.117*x**4;
+      return body(a,top+(bottom-top)*v,.017+.03*Math.sin(v*pi)**.45);
     });
     grid(2,60,12,(u,v)=>{
-      const a=pi+(u-.5)*2.08;
-      const p=body(a,.25+.19*v,.003);
-      p[2]-=.19*v*Math.sin(u*pi);
-      p[1]+=.09*v*Math.sin(u*pi);
+      const a=pi+(u-.5)*1.83;
+      const p=body(a,.208+.16*v,.003);
+      p[2]-=.125*v*Math.sin(u*pi);
+      p[1]+=.08*v*Math.sin(u*pi);
       return p;
     });
     grid(3,60,3,(u,v)=>{
       const p=body(u*2*pi,1);
       return [p[0]*(1-v),p[1]+v*.13,p[2]*(1-v)];
     });
+    // Face shield pivots and the central tab protrude from the shell.
+    for (const sign of [-1,1]) {
+      grid(4,56,14,(u,v)=>{
+        const r=.136*Math.cos(v*pi/2);
+        return [sign*(.752+.062*Math.sin(v*pi/2)),.194+r*Math.sin(u*2*pi),.182+r*Math.cos(u*2*pi)];
+      });
+      grid(5,12,12,(u,v)=>{
+        const a=sign*(.019+u*(.164-.102*v));
+        return body(a,.678+.114*v,.006+.063*(1-v)*Math.sin(pi*u)**.4);
+      });
+      for(const [a,t] of [[.4,.083],[.50,.154]]) {
+        grid(6,16,9,(u,v)=>{
+          const p=body(sign*(a+(u-.5)*.14),t+.046*v,.014);
+          p[1]+=.044*Math.sin(pi*u)*v;
+          return p;
+        });
+      }
+    }
     const shellCount=indices.length;
     grid(-2,1,1,(u,v)=>[u*2-1,1-v*2,0]);
     return {vertices,indices,shellCount};
@@ -245,7 +327,7 @@
       uv = uvKind;
       model = point;
       eye = vec3(0.,0.,6.)-p;
-      gl_Position = vec4(p.xy*4.28, -p.z, 6.-p.z);
+      gl_Position = vec4(p.xy*(4.28-.56*abs(rotation[1].z)), -p.z, 6.-p.z);
     }`;
   const fragment = `
     precision highp float;
@@ -278,15 +360,15 @@
       vec3 R = reflect(-V,N);
       float edge = pow(1.-abs(dot(N,V)),3.);
       float key = max(dot(N,normalize(vec3(-.6,1.,.65))),0.);
-      float light = .51+.27*N.y+.39*key+.13*abs(N.x);
+      float light = .72+.095*N.y+.145*key+.08*abs(N.x);
       vec3 albedo = texture2D(paint,uv.xy).rgb;
-      vec2 cap = vec2(.5,.5)+model.xz*vec2(.645,.512);
-      albedo = mix(albedo,texture2D(top,cap).rgb,1.-smoothstep(.12,.148,uv.y));
+      vec2 cap = vec2(.5,.5)+model.xz*vec2(.652,.469);
+      albedo = mix(albedo,texture2D(top,cap).rgb,1.-smoothstep(.094,.114,uv.y));
       float x=R.x, y=R.y;
       vec3 c=albedo*light+edge*vec3(.22,.29,.4);
       if (uv.z>.5 && uv.z<1.5) {
         c=texture2D(visor,uv.xy).rgb*(.82+.25*key);
-        if (uv.y>.24 && uv.y<.926 && abs(uv.x-.5)<.397) {
+        if (uv.y>.217 && uv.y<.901 && abs(uv.x-.5)<.454) {
           float a=atan(x,R.z);
           vec3 glass=mix(vec3(.026,.039,.095),vec3(.06,.12,.29),.5+.5*y);
           glass+=vec3(.12,.21,.57)*band(a+.58,.18,.56);
@@ -296,19 +378,35 @@
           glass+=vec3(.47,.65,.96)*band(a+.3,.014,.026);
           glass+=vec3(.2,.31,.55)*band(a-.54,.065,.09);
           glass+=vec3(.38,.59,.95)*band(a+2.03,.1,.05);
-          glass*=.66+.34*smoothstep(.22,.54,uv.y);
+          glass*=(.22+.24*smoothstep(.22,.54,uv.y))*(.55+.42*abs(x));
+          glass+=vec3(.32,.55,.76)*band(a+.86,.006,.027);
+          glass+=vec3(.52,.082,.015)*band(a+.13,.005,.018);
+          glass+=vec3(.24,.15,.29)*band(a-.175,.017,.06);
           c+=glass+.23*edge;
         }
         c+=.29*band(uv.y-.985,.004,.012);
       }
       // Reflections of the overhead strip and side softboxes.
-      c+=vec3(.74,.83,1.)*(.6*band(y-.72,.027,.03)*band(x+.22,.42,.18)
+      c+=vec3(.74,.83,1.)*(.33*band(y-.72,.019,.022)*band(x+.22,.36,.18)
         + .26*band(y-.63,.008,.014)*band(x+.25,.36,.2)
         + .55*band(x-.87,.026,.012)*band(y-.26,.10,.29)
         + .14*band(y-.56,.08,.31));
       c+=vec3(.25,.36,.56)*band(x+.94,.018,.04)*band(y,.24,.36);
       c+=vec3(.72,.09,.04)*smoothstep(.82,1.,N.x)*(1.-smoothstep(-.85,.15,N.y));
-      if (uv.z>1.5) c=uv.z<2.5?vec3(.12,.16,.21)+edge*.7+.63*band(uv.y-.98,.013,.04):vec3(.022,.026,.04);
+      if (uv.z>1.5) {
+        if (uv.z<2.5) {
+          c=vec3(.75,.81,.89)+.24*edge;
+          coverage*=.15+.34*edge+.48*band(uv.y-.97,.013,.04);
+        }
+        else if (uv.z<3.5) c=vec3(.022,.026,.04);
+        else if (uv.z<4.5) c=vec3(.033,.038,.062)+.17*key+.42*edge+.19*band(uv.y-.64,.018,.06);
+        else {
+          float bevel=band(uv.x-.5,.038,.055)+band(uv.x-.15,.013,.023)+band(uv.x-.85,.013,.023);
+          c=vec3(.48,.55,.67)+.29*bevel+.58*edge+.31*key;
+          coverage*=min(1.,.27+.26*bevel+.40*edge);
+          if (uv.z<5.5 && length(uv.xy-vec2(.5,.18))<.105) { c=vec3(.06); coverage=max(wet,reveal); }
+        }
+      }
       // Contour scan follows the geometry, not a flat overlay.
       float sweep = model.y+model.x*.40+model.z*.24-(1.-progress*2.)*1.65;
       float wire = max(band(fract(uv.x*28.)-.5,.012,.033),band(fract(uv.y*14.)-.5,.012,.033));
@@ -522,13 +620,14 @@
       const dx=point?clamp((point.x-x)/(.47*size),-1,1):0;
       const dy=point?clamp((point.y-y)/(.44*size),-1,1):0;
       const inspect=smooth((progress-.25)/.75);
-      const facing=dx*.16*(1-close)+offset+inspect*pi*2.2;
-      const tilt=dy*.085*(1-close)+.58*Math.sin(inspect*pi)**4;
+      const facing=dx*.16*(1-close)+offset+inspect*pi*(2+.2*smooth(2*inspect-1));
+      const tilt=dy*.085*(1-close)+1.48*Math.sin(inspect*pi)**6;
       yaw+=(facing-yaw)*rate;
       pitch+=(tilt-pitch)*rate;
       const radius=size*(.146+.009*Math.sin(time*2.5));
       const field=ink(w,h,now,full<1?point:null,radius,full,{x,y});
-      draw({yaw,pitch,scanLine:.54*Math.sin(inspect*pi)**8,
+      // Finish the scan before the crown faces the viewer.
+      draw({yaw,pitch,scanLine:.65*Math.sin(clamp(inspect/.415)*pi)**6,
         expose:full===1?1:0,field,now,
         x:x*ratio,y:y*ratio,size:Math.round(size*ratio)});
       stage.classList.add('rendered');

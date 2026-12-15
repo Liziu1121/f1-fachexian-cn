@@ -104,6 +104,27 @@ function setupScenes(hero, flow, frames, steps) {
     return progress !== target;
   }
 
+  // Draw the wipe and its leading stroke in viewport space. The incoming
+  // photo is panning & zooming, so undo its transform for the clip alone.
+  function wipe(index, t, lead = 0) {
+    if (index === 1) {
+      const points = [[0,101]];
+      for (let i = 0; i < 7; i++) {
+        const y = 101 - 102*range(t, i*.055, .67 + i*.055) - lead;
+        points.push([100*i/7,y],[100*(i+1)/7,y]);
+      }
+      return [...points, [100,101]];
+    }
+    if (index === 2) {
+      const r = 109*t + lead;
+      return [[50-r,50],[50+r*.12,50-r],[50+r,50],[50-r*.12,50+r]];
+    }
+    const x = 107 - 122*t - lead;
+    return [[x+10,0],[100,0],[100,100],[x,100]];
+  }
+  const polygon = (points, scale = 1, shift = 0) => points.map(([x,y]) =>
+    `${50+(x-50-shift)/scale}% ${50+(y-50)/scale}%`).join(',');
+
   function chapters(position, slides, view, header) {
     if (motionPreference.matches) return;
     const base = Math.floor(position);
@@ -111,8 +132,10 @@ function setupScenes(hero, flow, frames, steps) {
     const index = Math.round(position);
     const number = String(index + 1).padStart(2, '0');
     if (counter.textContent !== number) counter.textContent = number;
-    const edge = 110 - 122 * reveal;
-    blade.style.transform = `translate3d(calc(${edge}% - max(2px,.4vw)),0,0)`;
+    const cut = wipe(base, reveal);
+    const stroke = wipe(base, reveal, base === 1 ? 1.3 : .8);
+    blade.style.clipPath = `polygon(evenodd,${polygon([...cut,cut[0],...stroke,stroke[0]])})`;
+    blade.style.background = base === 1 ? 'var(--ice)' : 'var(--red)';
     blade.style.opacity = Math.sin(reveal*Math.PI);
     const loaded = frames.map(frame => frame.complete && frame.naturalWidth > 0);
     const fallback = loaded[base] ? base : loaded.findIndex(Boolean);
@@ -122,10 +145,7 @@ function setupScenes(hero, flow, frames, steps) {
       const delta = Math.min(1, Math.max(-1, i-position));
       const scale = 1.025 + Math.abs(delta)*.13;
       const shift = delta*3;
-      // Invert the zoom and pan so the diagonal always meets the stroke,
-      // even with portrait aspect ratios and fractional scroll positions.
-      const centre = 50 + (edge + 5 - shift - 50)/scale;
-      frame.style.clipPath = front ? `polygon(${centre+5}% 0,100% 0,100% 100%,${centre-5}% 100%)` : 'none';
+      frame.style.clipPath = front ? `polygon(${polygon(cut,scale,shift)})` : 'none';
       frame.style.transform = `translate3d(${shift}%,0,0) scale(${scale})`;
       const offset = (slides[i].top - header)/Math.max(1, view-header);
       const fade = range(Math.abs(offset), .13, .58);
