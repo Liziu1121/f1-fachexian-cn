@@ -96,7 +96,7 @@ async function installDashboard() {
     ...[['index.html', html], ['app.js', routes], ['locale.js', labels]].map(([file, content]) => writeFile(join(site, file), content)),
     ...['breaking-news.js', 'positions.js', 'translation.js', 'radio-transcriber.js', 'live.js', 'regulations.js', 'live.css', 'circuit-sectors.js', 'circuit-sectors.css'].map(file => copyFile(join(sources, file), join(site, file))),
     copyFile(join(root, 'home', 'hero.css'), join(site, 'home.css')),
-    ...['helmet.js','ver-abu-dhabi.webp','driver.webp'].map(file => copyFile(join(root, 'home', file), join(site, file))),
+    ...['helmet.js','ver-abu-dhabi.webp','driver.webp','portrait.webp'].map(file => copyFile(join(root, 'home', file), join(site, file))),
   ]);
 }
 
@@ -112,7 +112,7 @@ async function previousSnapshot() {
 async function versionAssets() {
   const index = join(site, 'index.html');
   let page = await readText(index);
-  for (const file of ['live.css', 'circuit-sectors.css', 'home.css', 'helmet.js', 'ver-abu-dhabi.webp', 'driver.webp', 'content-data.js', 'circuit-sectors.js', 'breaking-news.js', 'positions.js', 'translation.js', 'live.js', 'regulations.js', 'locale.js', 'video.js', 'app.js']) {
+  for (const file of ['live.css', 'circuit-sectors.css', 'home.css', 'helmet.js', 'ver-abu-dhabi.webp', 'driver.webp','portrait.webp', 'content-data.js', 'circuit-sectors.js', 'breaking-news.js', 'positions.js', 'translation.js', 'live.js', 'regulations.js', 'locale.js', 'video.js', 'app.js']) {
     const content = await readFile(join(site, file));
     if (file.endsWith('.js')) new Script(content.toString('utf8'), { filename: file });
     const hash = createHash('sha256').update(content).digest('hex').slice(0, 12);

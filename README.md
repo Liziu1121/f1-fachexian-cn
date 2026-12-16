@@ -19,8 +19,8 @@ python -m http.server 4175 --bind 127.0.0.1 --directory public
 - 实况仪表盘将计时榜、赛道地图和赛况流并排显示，手机端优先显示地图。现有 F1 发车线数据服务提供 TELOS 公开计时和赛会消息。地图沿赛道轮廓插值显示由小段计时估算的车手位置，红旗时停止移动。赛后轮廓与弯角编号来自 Turn One，缺少轮廓时显示 F1 官网赛道图。
 - 有场次进行时显示实况仪表盘，其他时间显示下场倒计时和按北京时间整理的周末赛程。「查看历史结果」在实况页展开历史场次。有逐圈记录的场次支持计时回放，较早的归档显示赛后快照。
 - 赛后分段、小段、轮胎、进站、天气和赛会消息来自 OpenF1。每次发布也会独立同步 F1Archive 的公开录音目录，以原始录音地址匹配备用音源。有录音但缺少计时归档的场次可从「查看历史结果」里的「电台档案」打开。FIA 公告和赛后快照由 GitHub Actions 每小时刷新，OpenF1 暂停匿名访问时使用镜像赛程和已缓存的数据。
-- 首页展示 2026 阿布扎比大奖赛正赛冠军维斯塔潘，使用 [F1 官方正面照](https://media.formula1.com/image/upload/v1740000001/common/f1/2026/redbullracing/maxver01/2026redbullracingmaxver01front.webp) 作为静态底图。前景头盔按[当站照片](https://helmetarchive.com/f1/2026/max-verstappen-abu-dhabi/)绘制。鼠标或手指划过时以液滴显示局部，点击或按空格切换完整头盔。向下滚动可查看旋转、线框和下站信息。没有 WebGL 时保留液滴和正面图，启用减少动态效果时只显示静态头盔。
-- 更换冠军时需同步更新 `home/driver.webp`、`home/helmet.js` 中的涂装、同款 WebP 备用图与 `scripts/home-photo.mjs` 中的场次和车手。下站信息独立跟随赛历。
+- 首页展示 2026 阿布扎比大奖赛正赛冠军维斯塔潘，使用 [F1 官方正面照](https://media.formula1.com/image/upload/v1740000001/common/f1/2026/redbullracing/maxver01/2026redbullracingmaxver01front.png) 经 AI 细节修复的静态头像特写，发丝与皮肤等细节含重建内容，赛车服保留原图。前景头盔按[当站照片](https://helmetarchive.com/f1/2026/max-verstappen-abu-dhabi/)绘制。鼠标或手指划过时以水墨笔触显示局部，点击或按空格切换完整头盔。向下滚动可查看旋转、线框和下站信息。没有 WebGL 时保留液滴和正面图，启用减少动态效果时只显示静态头盔。
+- 更换冠军时需同步更新 `home/driver.webp`（赛车服）、`home/portrait.webp`（头像）、`home/helmet.js` 中的涂装、同款 WebP 备用图与 `scripts/home-photo.mjs` 中的场次和车手。下站信息独立跟随赛历。
 - GitHub Pages 部署由 `main` 的发布流程负责。实况页使用相对路径，支持仓库子路径下访问。
 
 ## 赛道计时段

@@ -73,7 +73,8 @@ export function patchHeroMarkup(html) {
           </svg>
         </div>
         <div class="winner-photo">
-          <img src="./driver.webp" width="1608" height="3840" alt="马克斯·维斯塔潘" fetchpriority="high">
+          <span class="winner-collar" aria-hidden="true" style='background-image:url("./driver.webp")'></span>
+          <img src="./portrait.webp" width="1254" height="1254" alt="马克斯·维斯塔潘" fetchpriority="high">
         </div>
         <div class="display-plinth" aria-hidden="true">
           <svg viewBox="-800 -450 1600 900" preserveAspectRatio="xMidYMid slice"><use href="#helmet-lines"/></svg>

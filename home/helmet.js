@@ -114,11 +114,14 @@
       path('M43 711 L115 754 215 645 192 726 117 785 69 763 115 808 185 756 144 878 94 823Z','#ad0610');
       path('M55 691 L149 691 111 748Z','#fc2818');
       path('M63 790 L123 755 113 790Z','#1f2333');
+      path('M42 693 L67 726 118 762 217 687 184 747 122 783 66 749Z','#94071a');
+      path('M49 709 L119 761 205 697','#ff927d',3);
+      path('M110 808 L176 777 190 795 132 891 151 825 164 808Z','#ffbab4',4);
       for (let j=0;j<6;j++) path(`M${70+j*8} ${786-j*5} l5 ${3+j*5}`,'#c4c4ca',1.7);
       path('M215 741 L286 689 385 712 346 789 282 782 310 765 348 765 363 728 286 717 248 755Z',blue);
-      path('M0 983 Q410 830 563 840 T1024 793 L1024 1024 H0Z',navy);
-      path('M0 968 Q310 906 467 843 Q740 893 820 865 L1024 860 L1024 916 Q485 923 0 1014Z','#1432a3');
-      path('M0 981 Q222 938 470 852 L763 855 1024 830',black,18);
+      path('M0 994 Q410 891 563 840 T1024 793 L1024 1024 H0Z',navy);
+      path('M0 997 Q310 936 467 843 Q740 893 820 865 L1024 860 L1024 916 Q485 923 0 1014Z','#1432a3');
+      path('M0 996 Q222 970 470 852 L763 855 1024 830',black,18);
       path('M0 991 Q297 1010 670 950 L1024 901 V1024 H0Z',black);
       path('M1024 265 L748 220 555 239 575 533 766 671 1024 692Z',white);
       path('M945 655 L778 615 643 538 722 279 941 271 850 489Z','#aa0713');
@@ -147,8 +150,8 @@
       label('Heineken',sx-64,202,213,65,navy,'bold');
       label('★',sx+67,202,45,58,red);
       label('–0.0–',sx+148,202,95,53,navy);
-      label('Ford',sign*292,309,92,41,white,'italic 600');
-      label('RACING',sign*292,335,87,22,white);
+      label('Ford',sign*292,292,92,39,white,'italic 600');
+      label('RACING',sign*292,315,80,20,white);
       label('viaplay',sign*303,756,102,34,black,'italic 600');
       label('MAXVERSTAPPEN',sign*474,810,151,22,black,'italic 600');
       ctx.save();
@@ -168,7 +171,7 @@
     disk(0,865,35,black);
     disk(0,865,20,white);
     box(0,824,43,40,white); box(1,846,20,19,black);
-    label('Gate',0,952,131,53,black);
+    label('Gate',0,947,131,53,black);
     for (const x of [-1024,1024]) {
       ctx.save();ctx.translate(x,0);
       box(-121,118,242,102,white);
@@ -201,20 +204,23 @@
     c.textAlign='center';
     c.fillStyle='#fff';
     c.save();
-    c.scale(1.67,.86);
-    c.font='500 132px Arial';
-    c.fillText('ORACLE',0,109,600);
+    c.scale(1.84,1);
+    c.strokeStyle='#fbfdff';
+    c.lineWidth=13;
+    c.lineJoin='round';
+    c.lineCap='square';
+    c.stroke(new Path2D('M-215 88 H-203 A35 35 0 1 0-203 18 H-215 A35 35 0 1 0-215 88Z M-151 88 V18 H-100 A20 20 0 0 1 -100 58 H-122 L-90 88 M-76 88 L-36 17 8 88 M-51 67 H-7 M84 18 H51 A35 35 0 1 0 51 88 H84 M105 18 V88 H167 M248 88 H213 A35 35 0 1 1 213 18 H248 M181 53 H241'));
     c.restore();
     c.font='italic 900 26px Arial';
     c.fillText('VERSTAPPEN.COM',0,495);
     for (const sign of [-1,1]) {
       c.fillStyle='#f8f7f7';
-      c.fillRect(sign*802-217,4,434,99);
+      c.fillRect(sign*754-231,4,462,99);
       c.fillStyle='#121c54';
-      c.font='900 55px Arial';
-      c.fillText('Mobil 1',sign*750,72);
+      c.font='900 61px Arial';
+      c.fillText('Mobil 1',sign*679,72);
       c.fillStyle='white';
-      c.font='bold 31px Arial';
+      c.font='bold 38px Arial';
       c.fillText('TAG Heuer',sign*373,495);
       c.font='italic 24px cursive';
       c.fillText('Max',sign*620,494);
@@ -228,14 +234,17 @@
   }
 
   function mesh() {
-    // Height, width, front and rear extensions. Smooth the profile between
-    // stations, keeping the bottom rubber seal and shield edges crisp.
+    // The shell is a loft. The crown, visor sill, lower air passages and
+    // carbon skirt each need their own silhouette in side view.
     const profile = [
-      [0,0,0,0],[.008,.17,.19,.20],[.03,.32,.36,.39],[.07,.49,.56,.58],
-      [.13,.64,.75,.77],[.21,.76,.90,.93],[.30,.835,.99,1.02],
-      [.40,.88,1.015,1.082],[.50,.895,1.03,1.1],[.58,.89,1.065,1.09],
-      [.65,.875,1.115,1.06],[.74,.85,1.18,.99],[.82,.81,1.23,.89],
-      [.91,.75,1.26,.74],[.96,.716,1.265,.64],[.99,.69,1.25,.58],[1,.67,1.23,.56]
+      [0,0,0,0],[.008,.20,.235,.24],[.03,.368,.43,.46],[.07,.538,.615,.67],
+      [.13,.682,.795,.81],[.21,.778,.936,.96],[.278,.822,.985,1.048],
+      [.302,.826,.99,1.057],[.327,.829,.964,1.065],[.40,.852,.971,1.078],
+      [.51,.887,.998,1.068],[.57,.884,1.04,1.042],[.625,.876,1.075,1.012],
+      [.68,.865,1.118,.965],[.701,.859,1.14,.947],[.76,.852,1.185,.895],
+      [.822,.822,1.217,.835],[.878,.79,1.247,.78],[.919,.758,1.267,.724],
+      [.95,.743,1.269,.672],[.967,.735,1.255,.644],[.982,.73,1.23,.627],
+      [1,.7,1.192,.602]
     ];
     function body(a,t,lift=0) {
       let i=1;
@@ -247,11 +256,23 @@
         const n=(next[k]-p[k])/(next[0]-p[0]);
         return p[k]+smooth(f)*(q[k]-p[k])+(q[0]-p[0])*f*(1-f)*(m*(1-f)-n*f);
       };
-      const width=curve(1)*.847, face=Math.cos(a);
+      const face=Math.cos(a), flank=Math.sin(a), front=Math.max(0,face);
+      // Tuck in the cheek and flare the chin, with bevels along the two ducts.
+      const jaw=smooth((t-.62)/.126)*(1-.8*smooth((t-.887)/.098));
+      const arch=smooth((.85-t)/.2)*smooth((t-.5)/.1);
+      const channel=front*jaw*Math.exp(-((Math.abs(flank)-.567)**2)/.009);
+      const width=curve(1)*.854+front*jaw*.038-.009*arch*(1-front);
       const depth=curve(face>0?2:3);
-      const rim=.013*smooth((t-.954)*120);
-      return [Math.sin(a)*(width+lift+rim),.92-1.72*t-(face>0 ? .104 : .055)*face*t**3,
-        face*(depth+lift+rim)-.045];
+      const rim=.017*smooth((t-.949)*132)-.009*smooth((t-.984)*100);
+      const lip=lift+rim-.042*channel;
+      const chin=front*jaw*(.095*front*front-.133*flank*flank);
+      return [flank*(width+lip), .92-1.72*t-.052*face*t**3-.075*front**4*t**3,
+        face*(depth+lip)+chin-.045];
+    }
+    function aperture(x) {
+      const top=.306+.031*Math.sin(x*pi*.86)**2;
+      const bottom=.675-.055*x*x-.144*x**4;
+      return [top,bottom];
     }
     const vertices=[], indices=[];
     function grid(kind,nu,nv,point) {
@@ -268,21 +289,26 @@
         }
       }
     }
-    grid(0,128,82,(u,v)=>body((u-.5)*2*pi,.00001+.99999*v**1.4));
-    grid(1,88,30,(u,v)=>{
+    grid(0,180,108,(u,v)=>body((u-.5)*2*pi,.00001+.99999*v**1.4));
+    // A raised rubber bead tracks the top and bottom of the visor.
+    for (const edge of [0,1]) {
+      grid(7,128,6,(u,v)=>{
+        const x=u*2-1, t=aperture(x)[edge]+(edge?1:-1)*(.002+.013*v);
+        return body(x*1.34,t,.013+.014*Math.sin(pi*v));
+      });
+    }
+    grid(1,128,44,(u,v)=>{
       const x=u*2-1;
-      // Lower edge sweeps up to the tear-off screws, leaving a deep
-      // central viewing area below the sponsor strip.
       const a=x*(1.45-.13*(v*2-1)**4);
-      const top=.305+.037*Math.sin(x*pi*.86)**2;
-      const bottom=.681-.091*x*x-.117*x**4;
-      return body(a,top+(bottom-top)*v,.017+.03*Math.sin(v*pi)**.45);
+      const [top,bottom]=aperture(x);
+      return body(a,top+(bottom-top)*v,.025+.052*Math.sin(v*pi)**.68);
     });
-    grid(2,60,12,(u,v)=>{
-      const a=pi+(u-.5)*1.83;
-      const p=body(a,.208+.16*v,.003);
-      p[2]-=.125*v*Math.sin(u*pi);
-      p[1]+=.08*v*Math.sin(u*pi);
+    // The transparent rear spoiler is trimmed into two swept end plates.
+    grid(2,72,14,(u,v)=>{
+      const x=2*u-1;
+      const p=body(pi+x*(1.03-.11*v),.206+.187*v+.03*x*x,.008);
+      p[2]-=.158*v*(1-x**4);
+      p[1]+=(.104-.07*x*x)*v;
       return p;
     });
     grid(3,60,3,(u,v)=>{
@@ -291,22 +317,41 @@
     });
     // Face shield pivots and the central tab protrude from the shell.
     for (const sign of [-1,1]) {
-      grid(4,56,14,(u,v)=>{
-        const r=.136*Math.cos(v*pi/2);
-        return [sign*(.752+.062*Math.sin(v*pi/2)),.194+r*Math.sin(u*2*pi),.182+r*Math.cos(u*2*pi)];
+      // Stepped visor pivot: recessed titanium fastener inside an anodised flange.
+      grid(4,64,4,(u,v)=>[sign*(.704+.099*v),.193+.125*Math.sin(2*pi*u),.165+.125*Math.cos(2*pi*u)]);
+      grid(4,64,16,(u,v)=>{
+        const r=.128*(1-v);
+        const h=.023*smooth(v*8)+.009*smooth((v-.24)*44)-.014*smooth((v-.5)*36);
+        return [sign*(.803+h),.193+r*Math.sin(u*2*pi),.165+r*Math.cos(u*2*pi)];
       });
-      grid(5,12,12,(u,v)=>{
-        const a=sign*(.019+u*(.164-.102*v));
-        return body(a,.678+.114*v,.006+.063*(1-v)*Math.sin(pi*u)**.4);
+      grid(5,32,18,(u,v)=>{
+        const a=sign*(.002+u*(.223-.117*v**2));
+        return body(a,.675+.114*v,.018+.071*(1-v)*Math.sin(pi*u)**.45);
       });
-      for(const [a,t] of [[.4,.083],[.50,.154]]) {
-        grid(6,16,9,(u,v)=>{
-          const p=body(sign*(a+(u-.5)*.14),t+.046*v,.014);
-          p[1]+=.044*Math.sin(pi*u)*v;
+      // Tear-off post, with a circular washer on each side of the shield.
+      grid(8,32,9,(u,v)=>{
+        const r=1-v;
+        return body(sign*(1.074+.061*r*Math.cos(2*pi*u)),.475+.024*r*Math.sin(2*pi*u),.092+.027*smooth(v*6));
+      });
+      // The lower skirt catches a thin edge light; a machined scoop on each
+      // cheek opens toward the visor. Both cast shadows into the paint.
+      grid(9,64,10,(u,v)=>{
+        const a=sign*(.25+u*.804);
+        const t=.767-.105*u+.033*Math.sin(2*pi*u)+(.006+.044*Math.sin(pi*u))*v;
+        const lift=.003+.03*Math.sin(pi*u)**.55*Math.sin(.5*pi*(1-v));
+        return body(a,t,lift);
+      });
+      for(const [a,t] of [[.38,.056],[.59,.111],[.89,.157]]) {
+        grid(6,24,16,(u,v)=>{
+          const lip=Math.sin(pi*u)**.55*(.009+.047*smooth(v*1.3));
+          const p=body(sign*(a+(u-.5)*(.16+.09*v)),t+.047*v,.005+lip);
+          p[1]+=1.18*lip;
           return p;
         });
       }
     }
+    // Rolled bottom edge; its cross section is independent from the decal.
+    grid(10,140,8,(u,v)=>body(u*2*pi,.961+v*.039,.006+.013*Math.sin(pi*v)));
     const shellCount=indices.length;
     grid(-2,1,1,(u,v)=>[u*2-1,1-v*2,0]);
     return {vertices,indices,shellCount};
@@ -332,7 +377,7 @@
   const fragment = `
     precision highp float;
     varying vec3 n, uv, model, eye;
-    uniform sampler2D paint, top, visor, trail;
+    uniform sampler2D paint, top, visor, trail, paper;
     uniform float progress, clock, reveal;
     uniform vec2 screen;
     float band(float x, float w, float blur) {
@@ -340,71 +385,124 @@
     }
     void main() {
       vec2 here=vec2(gl_FragCoord.x,screen.y-gl_FragCoord.y)/screen;
-      vec2 s=here*screen/min(screen.x,screen.y);
-      vec2 flow=vec2(sin(s.y*23.+clock*2.)+sin(11.*s.x-clock),
-        cos(s.x*18.-clock*1.7)+sin(s.y*14.+clock));
-      float field=texture2D(trail,here+flow*.0055*min(screen.x,screen.y)/screen).a;
-      float wet=smoothstep(.42,.46,field);
-      float rim=band(field-.44,.008,.036);
-      float glint=pow(.5+.5*cos(dot(s,vec2(11.,-8.))+clock*2.),4.);
-      vec3 pearl=mix(vec3(.41,.65,.9),vec3(.95,.98,1.),glint);
+      float wet=1., rim=0., bloom=0., tint=0., tide=0.;
+      vec3 pearl=vec3(.65,.78,.86);
+      if (reveal<.5) {
+        // Noise follows the liquid at large scales but stays anchored to
+        // the page at the fibre scale. No fresh random values between frames.
+        float side=min(screen.x,screen.y);
+        vec2 p=gl_FragCoord.xy/side;
+        vec2 wind=vec2(.021,-.033)*clock;
+        vec2 ripple=texture2D(paper,1.85*p+wind).rg-.5;
+        vec2 curl=texture2D(paper,4.3*p+.44*ripple-wind).rg-.5;
+        vec3 grit=texture2D(paper,11.7*p+.6*curl).rgb-.5;
+        float tooth=texture2D(paper,gl_FragCoord.xy/256.).b-.5;
+        vec2 bend=.083*ripple+.035*curl+.008*grit.rg;
+        float d=texture2D(trail,here+bend*side/screen).a;
+        float dry=texture2D(trail,here+(bend*.72+.014*curl)*side/screen).a;
+        float value=d+(.24*grit.r+.23*curl.x+.053*tooth)*smoothstep(.02,.22,d);
+        wet=smoothstep(.31,.54,value);
+        float bleed=smoothstep(.045,.38,dry+.33*grit.g*dry);
+        rim=band(value-.415,.001,.058)*(.60+.7*grit.g+.22*tooth);
+        tide=band(dry+.065*curl.x-.204,.003,.028)*(.57+.49*grit.g);
+        bloom=(bleed+.22*tide)*(1.-wet);
+        tint=clamp(.54+curl.y+grit.r+.34*tooth,0.,1.);
+        pearl=mix(vec3(.31,.45,.58),vec3(.91,.95,.98),tint);
+      }
       if (uv.z < -1.5) {
-        float a=(wet*(.09+.052*sin(15.*s.x+12.*s.y+clock))+rim*(.18+.52*glint))*(1.-reveal);
-        gl_FragColor=vec4(pearl*a,a);
+        // Dark indigo wash, translucent back-runs and a thin broken wet edge.
+        float a=clamp(wet*.45+bloom*(.34+.5*tint)+rim*.25+tide*.28,0.,1.)*(1.-reveal);
+        vec3 ink=mix(vec3(.012,.026,.063),pearl,.07*tint+.58*rim+.34*tide);
+        gl_FragColor=vec4(ink*a,a);
         return;
       }
-      float coverage=max(wet,reveal);
+      float coverage=wet+.26*bloom;
       if (coverage<.005) discard;
       vec3 N = normalize(n);
       vec3 V = normalize(eye);
       vec3 R = reflect(-V,N);
-      float edge = pow(1.-abs(dot(N,V)),3.);
-      float key = max(dot(N,normalize(vec3(-.6,1.,.65))),0.);
-      float light = .72+.095*N.y+.145*key+.08*abs(N.x);
-      vec3 albedo = texture2D(paint,uv.xy).rgb;
-      vec2 cap = vec2(.5,.5)+model.xz*vec2(.652,.469);
-      albedo = mix(albedo,texture2D(top,cap).rgb,1.-smoothstep(.094,.114,uv.y));
+      // Key, cool fill and studio strips are evaluated in camera space.
+      // Keep the blue visor dark except where it actually catches a light.
+      float edge=pow(clamp(1.-abs(dot(N,V)),0.,1.),3.);
+      float key=max(dot(N,normalize(vec3(-.57,.85,.62))),0.);
       float x=R.x, y=R.y;
-      vec3 c=albedo*light+edge*vec3(.22,.29,.4);
+      float angle=atan(x,R.z);
+      float bank=band(y-.66-.19*x,.058,.016)*band(angle+.38,.69,.023);
+      float strip=band(angle+1.52+.26*y,.07,.035)*band(y,.58,.048);
+      float window=band(angle-1.65+.13*y,.29,.028)*band(y-.16,.46,.024);
+      float panes=1.-.76*band(fract(7.*angle+.91*y)-.5,.046,.048);
+      float glossier=strip+.42*window*panes+.62*bank;
+      float keySheen=pow(max(0.,dot(R,normalize(vec3(-.4,.72,.46)))),18.);
+      vec3 lights=vec3(.64,.78,1.)*(.47*glossier+.31*keySheen+.26*edge)
+        +vec3(.98,.36,.27)*band(angle-2.22,.058,.12)*band(y,.53,.33);
+      float light=.51+.38*key+.085*N.y+.126*abs(N.x)+.074*max(N.z,0.);
+      vec3 albedo=texture2D(paint,uv.xy).rgb;
+      vec2 cap=vec2(.5)+model.xz*vec2(.652,.469);
+      albedo=mix(albedo,texture2D(top,cap).rgb,1.-smoothstep(.094,.114,uv.y));
+      float sill=smoothstep(.687,.714,uv.y);
+      float shadow=mix(1.,.66+.34*sill,step(.66,uv.y)*smoothstep(.42,1.,model.z));
+      vec3 c=albedo*light*shadow+lights;
       if (uv.z>.5 && uv.z<1.5) {
-        c=texture2D(visor,uv.xy).rgb*(.82+.25*key);
+        c=texture2D(visor,uv.xy).rgb*(.79+.23*key)+lights*.27;
         if (uv.y>.217 && uv.y<.901 && abs(uv.x-.5)<.454) {
-          float a=atan(x,R.z);
-          vec3 glass=mix(vec3(.026,.039,.095),vec3(.06,.12,.29),.5+.5*y);
-          glass+=vec3(.12,.21,.57)*band(a+.58,.18,.56);
-          glass+=vec3(.21,.39,.7)*band(a-1.37,.06,.19);
-          glass+=vec3(.46,.12,.43)*band(a-1.64,.018,.075);
-          glass+=vec3(.27,.13,.58)*band(a+1.12,.05,.16);
-          glass+=vec3(.47,.65,.96)*band(a+.3,.014,.026);
-          glass+=vec3(.2,.31,.55)*band(a-.54,.065,.09);
-          glass+=vec3(.38,.59,.95)*band(a+2.03,.1,.05);
-          glass*=(.22+.24*smoothstep(.22,.54,uv.y))*(.55+.42*abs(x));
-          glass+=vec3(.32,.55,.76)*band(a+.86,.006,.027);
-          glass+=vec3(.52,.082,.015)*band(a+.13,.005,.018);
-          glass+=vec3(.24,.15,.29)*band(a-.175,.017,.06);
-          c+=glass+.23*edge;
+          float t=(uv.y-.217)/.684;
+          float edgeBlue=smoothstep(.21,.94,abs(x));
+          vec3 glass=mix(vec3(.006,.013,.048),vec3(.016,.03,.161),edgeBlue);
+          glass+=vec3(.018,.041,.142)*band(angle+.73,.16,.58);
+          glass+=vec3(.18,.34,.74)*window*panes*.77;
+          glass+=vec3(.28,.49,.95)*strip*.74;
+          glass+=vec3(.42,.17,.46)*band(angle-1.26,.02,.073);
+          glass+=vec3(.086,.131,.34)*band(angle+.57-.1*y,.01,.035);
+          glass+=vec3(.081,.094,.19)*band(y-.04-.09*x,.052,.23);
+          glass+=vec3(.17,.055,.036)*band(angle-.36+.04*y,.009,.018);
+          // Lower horizon and a broken reflection from the pit building.
+          float horizon=t-.69+.14*x*x+.048*x;
+          float lightsRow=band(fract(angle*14.)-.5,.21,.09);
+          glass+=vec3(.044,.056,.127)*band(horizon,.011,.023)*lightsRow;
+          glass+=vec3(.07,.1,.18)*band(horizon-.045,.002,.006);
+          glass*=.48+.52*smoothstep(.0,.26,t);
+          c=glass*.70+lights*.17+.11*edge;
         }
-        c+=.29*band(uv.y-.985,.004,.012);
-      }
-      // Reflections of the overhead strip and side softboxes.
-      c+=vec3(.74,.83,1.)*(.33*band(y-.72,.019,.022)*band(x+.22,.36,.18)
-        + .26*band(y-.63,.008,.014)*band(x+.25,.36,.2)
-        + .55*band(x-.87,.026,.012)*band(y-.26,.10,.29)
-        + .14*band(y-.56,.08,.31));
-      c+=vec3(.25,.36,.56)*band(x+.94,.018,.04)*band(y,.24,.36);
-      c+=vec3(.72,.09,.04)*smoothstep(.82,1.,N.x)*(1.-smoothstep(-.85,.15,N.y));
-      if (uv.z>1.5) {
+        c+=.3*band(uv.y-.984,.006,.009);
+      } else if (uv.z>1.5) {
+        vec2 st=uv.xy;
         if (uv.z<2.5) {
-          c=vec3(.75,.81,.89)+.24*edge;
-          coverage*=.15+.34*edge+.48*band(uv.y-.97,.013,.04);
-        }
-        else if (uv.z<3.5) c=vec3(.022,.026,.04);
-        else if (uv.z<4.5) c=vec3(.033,.038,.062)+.17*key+.42*edge+.19*band(uv.y-.64,.018,.06);
-        else {
-          float bevel=band(uv.x-.5,.038,.055)+band(uv.x-.15,.013,.023)+band(uv.x-.85,.013,.023);
-          c=vec3(.48,.55,.67)+.29*bevel+.58*edge+.31*key;
-          coverage*=min(1.,.27+.26*bevel+.40*edge);
-          if (uv.z<5.5 && length(uv.xy-vec2(.5,.18))<.105) { c=vec3(.06); coverage=max(wet,reveal); }
+          c=vec3(.68,.75,.85)+.32*edge+lights;
+          coverage*=.13+.31*edge+.46*band(st.y-.98,.012,.035);
+        } else if (uv.z<3.5) c=vec3(.016,.021,.038);
+        else if (uv.z<4.5 || (uv.z>7.5 && uv.z<8.5)) {
+          float v=st.y;
+          float spoke=cos(st.x*37.699);
+          float cut=step(.75,v-.035*spoke);
+          float faceLight=.42+.28*sin(12.566*st.x+.7)+.15*key;
+          float chrome=band(v-.12,.023,.045)+band(v-.49,.054,.029)+band(v-.72,.012,.022);
+          float grooves=step(.32,v)*step(v,.42)*(.12+.10*cos(st.x*201.1));
+          c=vec3(.034,.047,.082)+vec3(.77,.83,1.)*(chrome*faceLight+grooves+.47*edge);
+          c=mix(c,vec3(.022,.025,.04)+.08*step(.74,spoke),cut);
+        } else if (uv.z<6.5) {
+          float bevel=band(st.x-.5,.027,.028)+band(st.x-.15,.012,.024)+band(st.x-.85,.012,.024);
+          c=vec3(.32,.38,.46)+.29*bevel+.48*edge+.24*key+lights;
+          coverage*=min(1.,.38+.33*bevel+.46*edge);
+          if (uv.z<5.5) {
+            c+=.25*band(st.y-.42,.011,.027)+.3*band(st.y-.08,.02,.03);
+            float r=length((st-vec2(.61,.23))*vec2(1.1,1.));
+            if(r<.156) {
+              c=vec3(.026+.57*band(r-.122,.01,.025)+.32*band(r-.07,.01,.012));
+              coverage=max(wet,reveal);
+            }
+          } else if (st.y>.84) {
+            c*=.6+.43*band(st.y-.925,.012,.024);
+            coverage=max(wet,reveal)*.65;
+          }
+        } else if (uv.z<7.5 || uv.z>9.5) {
+          float edgeSeal=band(st.y-.3,.028,.072);
+          float weave=.012*cos(st.y*18.+st.x*1256.)*cos(st.y*18.-st.x*1256.);
+          c=vec3(.019,.024,.043)+lights*.39+.19*edgeSeal+weave;
+        } else {
+          float ridge=band(st.y-.14,.017,.054);
+          c=vec3(.024,.036,.072)+lights+.19*ridge;
+          c=vec3(.58,.66,.86)+lights+.29*ridge;
+          coverage*=(.14+.34*ridge+.26*edge)*smoothstep(0.,.1,st.x)*(1.-smoothstep(.88,1.,st.x));
         }
       }
       // Contour scan follows the geometry, not a flat overlay.
@@ -416,9 +514,36 @@
       if (uv.z<.5 && uv.y>.15) ink+=engrave*.62;
       c=mix(ink,c,1.-smoothstep(-.05,.03,sweep));
       c+=band(sweep,.008,.04)*vec3(1.,.19,.12);
-      c+=pearl*rim*(.3+glint*.47)*(1.-reveal);
+      c=mix(c,pearl,.27*rim+.12*bloom);
       gl_FragColor=vec4(c*coverage,coverage);
     }`;
+
+  // A seamless pair of turbulent fields bends the edges of each brush
+  // stroke. The blue channel keeps the paper tooth stationary as ink spreads.
+  function paperTexture() {
+    const width=256, data=new Uint8Array(width*width*4);
+    let seed=341;
+    const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+    for(let ch=0;ch<2;ch++) {
+      const values=new Float32Array(width*width);
+      let weight=.62;
+      for(let n=4;n<=128;n*=2) {
+        const grid=Float32Array.from({length:n*n},()=>random()-.5);
+        for(let y=0;y<width;y++) {
+          const t=y*n/width,j=Math.floor(t),v=smooth(t-j);
+          const a=j*n,b=(j+1)%n*n;
+          for(let x=0;x<width;x++) {
+            const s=x*n/width,i=Math.floor(s),u=smooth(s-i),k=(i+1)%n;
+            values[y*width+x]+=weight*((1-v)*((1-u)*grid[a+i]+u*grid[a+k])+v*((1-u)*grid[b+i]+u*grid[b+k]));
+          }
+        }
+        weight*=.62;
+      }
+      for(let i=0;i<values.length;i++) data[i*4+ch]=clamp(.5+values[i])*255;
+    }
+    for(let i=0;i<data.length;i+=4) {data[i+2]=random()*255;data[i+3]=255;}
+    return data;
+  }
 
   function renderer(canvas) {
     const gl=canvas.getContext('webgl',{alpha:true,antialias:true,powerPreference:'low-power'});
@@ -450,15 +575,23 @@
       gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,i===2?shield():paint(i===1));
       gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
       gl.uniform1i(gl.getUniformLocation(program,name),i);
     });
     const rot=gl.getUniformLocation(program,'rotation');
     const scan=gl.getUniformLocation(program,'progress');
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,256,0,gl.RGBA,gl.UNSIGNED_BYTE,paperTexture());
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.uniform1i(gl.getUniformLocation(program,'paper'),4);
     gl.activeTexture(gl.TEXTURE3);
     gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    // Also initialise the sampler for a first frame opened directly in full view.
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
     gl.uniform1i(gl.getUniformLocation(program,'trail'),3);
     const uniforms=Object.fromEntries(['screen','clock','reveal'].map(k=>[k,gl.getUniformLocation(program,k)]));
     gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -466,8 +599,8 @@
       const a=Math.cos(yaw), b=Math.sin(yaw), c=Math.cos(pitch), d=Math.sin(pitch);
       gl.uniformMatrix3fv(rot,false,[a,b*d,-b*c, 0,c,d, b,-a*d,a*c]);
     };
-    return ({yaw,pitch,scanLine,expose,field,now,x,y,size})=>{
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,field);
+    return ({yaw,pitch,scanLine,expose,field,bounds,now,x,y,size})=>{
+      if (!expose) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,field);
       gl.uniform2f(uniforms.screen,canvas.width,canvas.height);
       gl.uniform1f(uniforms.clock,now/1000);
       gl.uniform1f(uniforms.reveal,expose);
@@ -476,11 +609,18 @@
       gl.enable(gl.BLEND);
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-      gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,2*shellCount);
+      if (bounds) {
+        if (bounds[2]===0) return;
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(Math.floor(bounds[0]*canvas.width),Math.floor(bounds[1]*canvas.height),
+          Math.ceil((bounds[2]-bounds[0])*canvas.width),Math.ceil((bounds[3]-bounds[1])*canvas.height));
+      }
+      if (!expose) gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,2*shellCount);
       gl.viewport(Math.round(x-size/2),Math.round(canvas.height-y-size/2),size,size);
       gl.enable(gl.DEPTH_TEST);
       rotate(yaw,pitch+.046);
       gl.drawElements(gl.TRIANGLES,shellCount,gl.UNSIGNED_SHORT,0);
+      if (bounds) gl.disable(gl.SCISSOR_TEST);
     };
   }
 
@@ -489,6 +629,7 @@
   function flatRenderer(canvas,helmet) {
     const ctx=canvas.getContext('2d');
     if (!ctx) return;
+    const grain=paperTexture();
     return ({x,y,size,field,expose,yaw})=>{
       ctx.clearRect(0,0,canvas.width,canvas.height);
       ctx.save();
@@ -499,7 +640,12 @@
       if (expose) return;
       const mask=field.getContext('2d');
       const pixels=mask.getImageData(0,0,field.width,field.height);
-      for (let i=3;i<pixels.data.length;i+=4) pixels.data[i]=(pixels.data[i]-105)*18;
+      for (let y=0,i=3;y<field.height;y++) for(let x=0;x<field.width;x++,i+=4) {
+        const n=4*((x&255)+(y&255)*256);
+        const jitter=(grain[n]-127)*.56+(grain[n+2]-128)*.22;
+        const alpha=pixels.data[i];
+        pixels.data[i]=alpha>0?(alpha+jitter-86)*4:0;
+      }
       mask.putImageData(pixels,0,0);
       ctx.save();
       ctx.globalCompositeOperation='destination-in';
@@ -511,57 +657,85 @@
     };
   }
 
-  // Simulate the liquid as a low-resolution density field. The same
-  // threshold is evaluated at display resolution on every surface.
+  // Interpolate by travel distance, not by the number of pointer events.
+  // Each dab has a wet core, stray bristles and a fan of detached droplets.
   function liquid() {
-    const field=document.createElement('canvas'), stamp=document.createElement('canvas');
+    const field=document.createElement('canvas'),stamp=document.createElement('canvas');
     stamp.width=stamp.height=96;
-    const ctx=field.getContext('2d',{willReadFrequently:true}), pen=stamp.getContext('2d');
+    const ctx=field.getContext('2d',{willReadFrequently:true}),pen=stamp.getContext('2d');
     const gradient=pen.createRadialGradient(48,48,0,48,48,48);
-    for (const [r,a] of [[0,1],[.46,.86],[.76,.29],[1,0]]) gradient.addColorStop(r,`rgba(255,255,255,${a})`);
+    for (const [r,a] of [[0,1],[.49,.89],[.67,.58],[.81,.17],[1,0]]) gradient.addColorStop(r,`rgba(255,255,255,${a})`);
     pen.fillStyle=gradient;
     pen.fillRect(0,0,96,96);
     const trail=[];
     const drop=(x,y,r,weight)=>{
-      if (r<1) return;
+      if (r<1 || weight<.01) return;
       ctx.globalAlpha=weight;
       ctx.drawImage(stamp,x-r,y-r,r*2,r*2);
     };
+    let serial=0;
+    function dab(x,y,angle,at,speed) {
+      const phase=++serial*2.39996;
+      const scatter=[];
+      for (let i=0;i<8;i++) {
+        const a=angle+Math.sin(phase*5+i*21)*1.21+(i%2?-1:1)*1.61;
+        const distance=.68+.35*(1+Math.cos(phase*3+i*4))+.15*speed;
+        const size=i<2?.16+.085*Math.sin(phase+i):.034+.092*Math.cos(phase*5+i)**6;
+        scatter.push({x:Math.cos(a)*distance,y:Math.sin(a)*distance,r:size});
+      }
+      trail.push({x,y,angle,at,scatter,speed,phase});
+    }
     return (w,h,now,pointer,radius,expansion,center)=>{
-      const factor=Math.min(.55,640/w);
-      if (field.width!==Math.round(w*factor) || field.height!==Math.round(h*factor)) {
+      const factor=Math.min(.8,980/w);
+      if(field.width!==Math.round(w*factor) || field.height!==Math.round(h*factor)) {
         field.width=Math.round(w*factor);
         field.height=Math.round(h*factor);
         trail.length=0;
       }
       ctx.setTransform(factor,0,0,factor,0,0);
       ctx.clearRect(0,0,w,h);
-      ctx.globalCompositeOperation='lighter';
-      if (pointer) {
+      ctx.globalCompositeOperation='source-over';
+      while(trail.length && (now-trail[0].at>920 || trail.length>48)) trail.shift();
+      if(pointer) {
         const last=trail.at(-1);
-        const count=last?Math.min(12,Math.ceil(Math.hypot(pointer.x-last.x,pointer.y-last.y)/(radius*.23))):1;
-        if (!last || now-last.at>21 || count>1) {
-          for (let j=1;j<=Math.max(1,count);j++) {
-            const k=j/Math.max(1,count);
-            trail.push(last ? {x:last.x+(pointer.x-last.x)*k,y:last.y+(pointer.y-last.y)*k,
-              at:last.at+(now-last.at)*k} : {...pointer,at:now});
+        const dx=last?pointer.x-last.x:0,dy=last?pointer.y-last.y:0;
+        const dist=Math.hypot(dx,dy),elapsed=last?now-last.at:0;
+        if(!last || elapsed>220 || dist>radius*4.3) dab(pointer.x,pointer.y,0,now,0);
+        else if(dist>radius*.135) {
+          const count=Math.ceil(dist/(radius*.24));
+          for(let i=1;i<=count;i++) {
+            const f=i/count;
+            dab(last.x+dx*f,last.y+dy*f,Math.atan2(dy,dx),last.at+elapsed*f,clamp(dist/Math.max(1,elapsed)/2.5));
           }
+        } else last.at=now;
+      }
+      let left=w,top=h,right=0,bottom=0;
+      for(const point of trail) {
+        left=Math.min(left,point.x);
+        top=Math.min(top,point.y);
+        right=Math.max(right,point.x);
+        bottom=Math.max(bottom,point.y);
+        const age=clamp((now-point.at)/920);
+        const k=1-smooth(age);
+        const r=radius*(.84-.26*point.speed+.12*Math.cos(point.phase))*(.36+.64*k);
+        const x=point.x+Math.sin(point.phase)*age*radius*.21;
+        const y=point.y+age*radius*(.18+.11*Math.cos(point.phase));
+        drop(x,y,r,k*.9);
+        for(const s of point.scatter) {
+          const spread=radius*(.83+age*.21);
+          drop(x+s.x*spread,y+s.y*spread,r*s.r*(1+.43*age),k*.85);
         }
-        drop(pointer.x,pointer.y,radius*.99,.88);
       }
-      while (trail.length && (now-trail[0].at>680 || trail.length>44)) trail.shift();
-      for (const point of trail) {
-        const age=(now-point.at)/680;
-        const pulse=Math.sin(point.at*.016);
-        const r=radius*(1-age)*(.96+.14*pulse);
-        const drift=age*radius;
-        const x=point.x+drift*Math.cos(point.at*.01)*.39;
-        const y=point.y+drift*(.33+.16*pulse);
-        drop(x,y,r,.63);
-        if (pulse>.75) drop(x+r*1.09,y-r*.64,r*.17,.54);
-      }
-      if (expansion>0) drop(center.x,center.y,radius*expansion*6.3,1);
-      return field;
+      if(pointer) drop(pointer.x,pointer.y,radius,.97);
+      if(expansion>0) drop(center.x,center.y,radius*expansion*9.4,1);
+      // Scissor both passes to the wet paper. Include the furthest possible
+      // satellite, deformation, and the last fading marks after pointerleave.
+      const pad=radius*2.29+.12*Math.min(w,h);
+      const bounds=expansion>0?null:trail.length?[
+        Math.max(0,left-pad)/w,Math.max(0,h-bottom-pad)/h,
+        Math.min(w,right+pad)/w,Math.min(h,h-top+pad)/h
+      ]:[0,0,0,0];
+      return {field,bounds};
     };
   }
 
@@ -583,7 +757,7 @@
       const box=hero.getBoundingClientRect();
       const stageBox=stage.getBoundingClientRect();
       if (!box.width || !stageBox.width) return;
-      const ratio=Math.min(1.75,devicePixelRatio,Math.sqrt(1850000/(box.width*box.height)));
+      const ratio=Math.min(2,devicePixelRatio,Math.sqrt(3950000/(box.width*box.height)));
       const w=Math.round(box.width*ratio), h=Math.round(box.height*ratio);
       if (canvas.width!==w || canvas.height!==h) {canvas.width=w;canvas.height=h;}
       layout={w:box.width,h:box.height,ratio,size:stageBox.width,
@@ -620,18 +794,19 @@
       const dx=point?clamp((point.x-x)/(.47*size),-1,1):0;
       const dy=point?clamp((point.y-y)/(.44*size),-1,1):0;
       const inspect=smooth((progress-.25)/.75);
-      const facing=dx*.16*(1-close)+offset+inspect*pi*(2+.2*smooth(2*inspect-1));
-      const tilt=dy*.085*(1-close)+1.48*Math.sin(inspect*pi)**6;
+      const facing=dx*(.17+.3*open)*(1-close)+offset+inspect*pi*(2+.2*smooth(2*inspect-1));
+      const tilt=dy*(.085+.14*open)*(1-close)+1.48*Math.sin(inspect*pi)**6;
       yaw+=(facing-yaw)*rate;
       pitch+=(tilt-pitch)*rate;
-      const radius=size*(.146+.009*Math.sin(time*2.5));
-      const field=ink(w,h,now,full<1?point:null,radius,full,{x,y});
+      const radius=size*(.117+.005*Math.sin(time*1.63));
+      const {field,bounds}=full===1 ? {} : ink(w,h,now,point,radius,full,{x,y});
       // Finish the scan before the crown faces the viewer.
       draw({yaw,pitch,scanLine:.65*Math.sin(clamp(inspect/.415)*pi)**6,
-        expose:full===1?1:0,field,now,
+        expose:full===1?1:0,field,bounds,now,
         x:x*ratio,y:y*ratio,size:Math.round(size*ratio)});
       stage.classList.add('rendered');
-      if ((point && full<1) || !touched && progress===0 || now-nudge<800 || open!==target ||
+      stage.classList.toggle('inspecting',locked && open>.95 && Math.abs(offset)>.38);
+      if ((point && full<1) || !touched && progress===0 || now-nudge<980 || open!==target ||
           Math.abs(yaw-facing)+Math.abs(pitch-tilt)>.0005) request();
     }
     function clear() {
@@ -641,7 +816,7 @@
     }
     canvas.addEventListener('webglcontextlost',event=>{
       event.preventDefault();
-      stage.classList.remove('rendered');
+      stage.classList.remove('rendered','inspecting');
       draw=undefined;
       unsupported=true;
     });
@@ -663,9 +838,9 @@
       const box=hero.getBoundingClientRect();
       touched=true;
       mouse={x:e.clientX-box.x,y:e.clientY-box.y};
-      if (press && Math.abs(e.clientX-press.x)>5) {
+      if (press && (press.moved || Math.abs(e.clientX-press.x)>5)) {
         press.moved=true;
-        if (progress>.25) offset=press.start+(e.clientX-press.x)*pi*2/(layout?.size || box.width);
+        if (progress>.25 || locked) offset=press.start+(e.clientX-press.x)*pi*2/(layout?.size || box.width);
       }
       request();
     }

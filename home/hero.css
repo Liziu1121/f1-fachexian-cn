@@ -27,7 +27,10 @@
 .helmet-stage {z-index:2;pointer-events:none}
 .helmet-stage img {position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain}
 .winner-photo {visibility:hidden;pointer-events:none;overflow:hidden;mask-image:linear-gradient(#000 82%,transparent),linear-gradient(90deg,transparent,#000 6% 94%,transparent);mask-composite:intersect}
-.winner-photo img {position:absolute;left:-39%;top:16%;display:block;width:181%;max-width:none;height:auto}
+.winner-collar {position:absolute;left:-39%;top:16%;width:181%;height:84%;background:50% 0 / 100% auto no-repeat;
+  mask-image:linear-gradient(transparent 63%,#000 69%)}
+.winner-photo img {position:absolute;left:15%;top:16%;display:block;width:70%;max-width:none;height:auto;
+  mask-image:linear-gradient(#000 79%,#000a 84%,transparent 91%)}
 .winner-photo::after {content:"";position:absolute;inset:68% 0 0;background:linear-gradient(transparent,#080e1ac9)}
 .display-plinth {opacity:0;position:absolute;inset:0;pointer-events:none;
   background:radial-gradient(ellipse at 60% 48%,#2b3e5f,#090d16 72%)}
@@ -40,6 +43,7 @@
 @media(prefers-reduced-motion:no-preference) {
   .hero:has(.rendered) .winner-photo,.helmet-stage.rendered+.ink-scene {visibility:visible}
   .helmet-stage.rendered img {visibility:hidden}
+  .hero:has(.helmet-stage.inspecting) .display-plinth {opacity:1!important}
   .ink-scene {touch-action:pan-y pinch-zoom;cursor:crosshair}
   .ink-scene:focus-visible {outline:2px solid var(--ice);outline-offset:-3px}
   .streamlines,.satellites {transform-origin:0 0;animation:current 36s linear infinite}
