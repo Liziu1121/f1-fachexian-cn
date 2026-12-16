@@ -123,7 +123,7 @@
   .rotate-cue,.scroll-cue {display:none}
   #home .hero-reel {justify-content:flex-end}
 }
-.round-card,.scene-index,.scene-blade {display:none}
+.round-card,.scene-index {display:none}
 @media(prefers-reduced-motion:no-preference){
   .hero-scroll.scrub {position:relative;padding-bottom:0; margin-bottom:0; height:calc(100svh - var(--mast) + 132svh)}
   .scrub .hero {position:sticky;top:var(--mast);min-height:calc(100svh - var(--mast));background:var(--bg)}
@@ -139,16 +139,11 @@
     font:italic 900 clamp(30px,5vw,96px)/1 var(--mono);letter-spacing:-.05em;color:var(--ink);text-shadow:0 2px 15px #0009;z-index:1}
   .scene-index span {font-size:.32em;letter-spacing:.05em}
   .scene-index b:before {content:"";display:inline-block;width:.12em;height:.74em;background:var(--red);transform:skew(-20deg);margin-right:.23em}
-  .motion-enabled .scene-blade {display:block;position:absolute;inset:0 auto 0 0;width:100%;background:var(--red);opacity:0;pointer-events:none}
   .motion-enabled .flow-step {align-items:center}
   .motion-enabled .flow-copy {will-change:transform,opacity;padding-block:0}
   .flow-stage::after {background:linear-gradient(90deg,#09090bbd,transparent 70%),linear-gradient(0deg,#09090b9c,transparent 55%)}
-  .flow-copy :is(h2,h3) {text-shadow:0 4px 15px #0006;width:fit-content;position:relative;
-    clip-path:inset(-.12em var(--shutter,-.15em) -.12em -.08em)}
-  .flow-copy :is(h2,h3):after {content:"";position:absolute;inset:0 -.08em;background:var(--ice);
-    clip-path:inset(0 0 0 var(--cut,100%))}
-  .flow-copy :is(p,.editorial-stats,.action) {translate:0 var(--lift,0);opacity:var(--detail,1)}
-  .flow-copy:focus-within {--detail:1!important;--lift:0px!important;--shutter:-.15em!important;--cut:100%!important}
+  .flow-copy :is(h2,h3) {text-shadow:0 4px 15px #0006}
+  .motion-enabled .flow-stage img {transform:none}
   .flow-copy p {text-shadow:0 1px 5px black}
   .flow-copy .action:focus-visible {outline-color:white}
 }
@@ -180,13 +175,13 @@
 .tab[aria-selected="true"],.tab[aria-current="page"] {color:var(--ice);background:#1d3040;border-color:#4a657a}
 #grid-ignition {display:none}
 @media(prefers-reduced-motion:no-preference){
-  #grid-ignition {position:fixed;inset:0;z-index:201;display:grid;place-items:center;pointer-events:none;
-    color:var(--ink);background:var(--red);animation:ignition-safe 230ms 3250ms both}
+  #grid-ignition.starting {position:fixed;inset:0;z-index:201;display:grid;place-items:center;pointer-events:none;
+    color:var(--ink);background:var(--red);animation:ignition-safe 280ms 820ms both}
   #grid-ignition svg {width:clamp(138px,15vw,260px);height:auto;overflow:visible}
-  #grid-ignition svg g {transform-origin:50px 44px;animation:ignite-orbit 1.6s cubic-bezier(.44,.11,.49,.91) infinite}
-  .ignite-mark {animation:ignite-draw 1.2s cubic-bezier(.33,0,.18,1) both infinite alternate}
+  #grid-ignition svg g {transform-origin:50px 44px;animation:ignite-orbit 1.1s cubic-bezier(.44,.11,.49,.91) both}
+  .ignite-mark {animation:ignite-draw .94s cubic-bezier(.33,0,.18,1) both}
   .ignite-caption {position:absolute;bottom:6svh;color:var(--bg);font:900 11px var(--mono);letter-spacing:.2em}
-  .ignite-caption:after {content:"";display:block;margin-top:10px;height:2px;background:var(--bg);transform-origin:left;animation:ignite-meter 1s ease-in-out alternate infinite}
+  .ignite-caption:after {content:"";display:block;margin-top:10px;height:2px;background:var(--bg);transform-origin:left;animation:ignite-meter .82s ease-in-out both}
   @keyframes ignition-safe {to{opacity:0;visibility:hidden}}
   @keyframes ignite-orbit {from{transform:rotate(-208deg)}to{transform:rotate(152deg)}}
   @keyframes ignite-draw {0%{clip-path:inset(0 96% 0 0)}65%,100%{clip-path:inset(0)}}
@@ -213,124 +208,31 @@
 }
 @media(prefers-reduced-motion:no-preference) {
   .motion-enabled .flow-copy.offscreen .action {pointer-events:none}
-  /* View timelines work on re-rendered articles and standings without
-     observing the live feed or measuring every card on every frame. */
-  @supports not (animation-timeline: view()) {
-    .page [data-lift] {transform:translateY(var(--card-lift))}
+  /* Crossfade page content underneath the persistent navigation. */
+  ::view-transition-new(root) {animation:page-dissolve 240ms ease-out both}
+  @keyframes page-dissolve {from {opacity:0} to {opacity:1}}
+
+  /* Use the visible viewport below the header. Only the edges fade, so
+     long articles and very short rows stay readable across their middle. */
+  @supports not (animation-timeline:view()) {
+    .page [data-reading]:not(:focus-within) {opacity:var(--read-opacity,1)}
   }
-  @supports (animation-timeline: view()) {
-    :where(.page) :is(.grid-car,.season-honours>a,.honour-card,.circuit-console,.timing,.chapter-block-head,
-      .news-lead,.news-card,.video-card,.news-detail figure,.story-block,.chapter-block,.news-section,.news-body>p,
+  @supports (animation-timeline:view()) {
+    /* Keep the viewport as the scroll container even for clipped grid rows. */
+    .page .calendar-list {overflow:clip}
+    :where(.page:not(#live)) :is(.grid-car,.season-honours>a,.circuit-console,.timing,.chapter-block-head,
+      .news-lead,.news-card,.video-card,.news-detail figure,.story-block,.news-section,.news-body>p,
       .calendar-row,.section-head,.weekend-summary,.weekend-session,.podium-card,.champion-banner,
-      .detail-section,.garage-section,.track-history li,.board-podium-heading,.live-idle,.live-notes,
-      .track-panel,.table-wrap,.chapter-lead,.compare-controls,.compare-driver,.rule-item,
-      .following-next,.follow-groups,.following-round,.form-profile,.video-spotlight,.driver-card) {
-      animation:section-arrive linear both;
-      animation-timeline:view();
-      animation-range:entry 0% cover 18%;
+      .garage-section,.track-history li,.board-podium-heading,.track-panel,.chapter-lead,
+      .compare-driver,.rule-item,.follow-groups>section,.following-next,.following-round,.form-profile,.video-spotlight,.driver-card):not(:focus-within) {
+      animation:reading-fade linear both;
+      animation-timeline:view(block var(--mast,72px) 0px);
     }
-    :where(.page) :is(.video-card,.grid-car,.news-card,.podium-card):nth-child(3n+2){animation-range-end:cover 22%}
-    :where(.page) :is(.video-card,.grid-car,.news-card,.podium-card):nth-child(3n){animation-range-end:cover 25%}
-    :is(.chapter-block-head,.section-head,.board-podium-heading) :is(h1,h2) {
-      animation:letters linear both;
-      animation-timeline:view();
-      animation-range:entry 0% cover 20%;
+    @keyframes reading-fade {
+      0% {opacity:.45}
+      11%,93% {opacity:1}
+      100% {opacity:.58}
     }
-    @keyframes section-arrive {from {opacity:.3;translate:0 min(3vh,28px)} to {opacity:1;translate:none}}
-    @keyframes letters {from {clip-path:inset(-6% 72% -6% 0)} to {clip-path:inset(-6% -5% -6% -4%)}}
-
-    /* A card owns its timeline so that cropped children still follow the
-       page, even when overflow:hidden creates an inner scroll container. */
-    .page :is(.calendar-list,.podium-card,.driver-card,.chapter-lead) {overflow:clip}
-    :is(.news-card,.news-lead,.story-block) {view-timeline-name:--print}
-    :is(.news-visual,.story-image) {position:relative}
-    :is(.news-visual,.story-image)::after {
-      content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
-      background:linear-gradient(104deg,#2b121c,#90192e 66%,#ed3648);
-      clip-path:polygon(0 0,20% 0,20% 6%,40% 6%,40% 12%,60% 12%,60% 18%,80% 18%,80% 24%,100% 24%,100% 100%,0 100%);
-      translate:0 101%;animation:press-reveal linear;animation-timeline:--print;
-      animation-range:entry 0% entry 58%;
-    }
-    .news-card:nth-child(3n+2) .news-visual::after {animation-range-end:entry 64%}
-    .news-card:nth-child(3n) .news-visual::after {animation-range-end:entry 70%}
-    .story-block:nth-of-type(even) .story-image::after {scale:-1 1}
-    @keyframes press-reveal {from {translate:0 -20%} to {translate:0 101%}}
-
-    /* Let the two film gates separate, then bring the duration into view. */
-    :is(.video-card,.video-feature) {view-timeline-name:--film}
-    :is(.video-card,.video-feature) .video-cover::before {
-      content:"";pointer-events:none;position:absolute;inset:0;z-index:2;
-      background:linear-gradient(var(--graphite) 0 95%,var(--ice) 95%) center top / 100% 0 no-repeat,
-        linear-gradient(var(--ice) 5%,var(--graphite) 5%) center bottom / 100% 0 no-repeat;
-      animation:film-gate linear;animation-timeline:--film;animation-range:entry 0% entry 62%;
-    }
-    :is(.video-card,.video-feature) .video-duration {
-      animation:figure-up linear;animation-timeline:--film;animation-range:entry 24% entry 72%;
-    }
-    @keyframes film-gate {from {background-size:100% 50%} to {background-size:100% 0}}
-    @keyframes figure-up {from {translate:0 65%;opacity:.35} to {translate:none;opacity:1}}
-
-    /* Calendar timing beam, race number and the circuit history line. */
-    :is(.calendar-row,.weekend-session,.track-history li) {position:relative;view-timeline-name:--round}
-    :is(.calendar-row,.weekend-session) {isolation:isolate}
-    :is(.calendar-row,.weekend-session)::after {
-      content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;
-      background:linear-gradient(100deg,transparent 3%,#ed364825 39%,#ff5966 39.2% 39.55%,transparent 39.75%) 0 0/200% 100%;
-      animation:timing-beam linear;animation-timeline:--round;animation-range:entry 0% cover 26%;
-    }
-    .calendar-row .round,.track-era,.weekend-session .session-badge {
-      animation:grid-position linear;animation-timeline:--round;animation-range:entry 0% cover 25%;
-    }
-    .track-history li::after {
-      content:"";position:absolute;left:1px;top:0;bottom:0;width:1px;
-      background:linear-gradient(var(--red) 82%,#ffd8d8);transform-origin:top;
-      animation:sector-line linear both;animation-timeline:--round;animation-range:cover 8% cover 46%;
-    }
-    @keyframes timing-beam {
-      0% {background-position:94% 0;opacity:0}
-      30%,70% {opacity:.95}
-      100% {background-position:-25% 0;opacity:0}
-    }
-    @keyframes grid-position {from {translate:-12px 0;opacity:.18} to {translate:none;opacity:1}}
-    @keyframes sector-line {from {scale:1 0} to {scale:1}}
-
-    /* Decorative layers travel independently of the text and portraits. */
-    :is(.champion-banner,.season-honours a) {overflow:hidden;position:relative;view-timeline-name:--gold}
-    :is(.champion-banner,.season-honours a)::after {
-      content:"";pointer-events:none;position:absolute;inset:0;
-      background:linear-gradient(114deg,transparent 40%,#ffd38216 49%,#ffffe952 50%,#ffd38221 51%,transparent 58%);
-      translate:85% 0;animation:gold-pass linear;animation-timeline:--gold;animation-range:cover 0% cover 68%;
-    }
-    @keyframes gold-pass {from {translate:-85% 0} to {translate:85% 0}}
-    :is(.podium-card,.driver-card) {view-timeline-name:--podium}
-    :is(.podium-card,.driver-card) .paint-checks {
-      animation:chequered-flag linear;animation-timeline:--podium;animation-range:cover 0% cover 95%;
-    }
-    @keyframes chequered-flag {from {translate:-38% 12%} to {translate:14% -6%}}
-    :is(.podium-card,.driver-card) .paint-treads {
-      animation:tyre-track linear;animation-timeline:--podium;animation-range:cover 0% cover 64%;
-    }
-    @keyframes tyre-track {from {translate:-65% 65%} to {translate:0 0}}
-    .podium-card .numeric,.garage-metrics dd,.chapter-points a>span:last-child {
-      animation:figure-up linear;animation-timeline:view();animation-range:entry 0% cover 24%;
-    }
-    .garage-metrics>div:nth-child(3n+2) dd,.podium-card:nth-child(2) .numeric {animation-range-end:cover 30%}
-    .garage-metrics>div:nth-child(3n) dd,.podium-card:nth-child(3) .numeric {animation-range-end:cover 36%}
-    .grid-car {view-timeline:--car inline}
-    .grid-car img {
-      animation:rail-pan linear both;animation-timeline:--car;animation-range:cover;
-    }
-    @keyframes rail-pan {from {transform:scale(1.12) translateX(5%)} to {transform:scale(1.12) translateX(-5%)}}
-    :is(.story-copy,.chapter-lead-copy,.garage-section-head,.chapter-block-head) :is(h1,h2) {
-      animation:typeset linear;animation-timeline:view();animation-range:entry 0% cover 34%;
-    }
-    @keyframes typeset {
-      from {transform:skew(-6deg) translateX(-.3em);clip-path:inset(-4% 75% 0 0)}
-      to {transform:none;clip-path:inset(-5%)}
-    }
-    :is(.video-card,.video-feature):focus-within .video-cover::before,
-    :is(.news-card,.news-lead,.story-block):focus-within :is(.news-visual,.story-image)::after {animation:none}
-    .page :focus-within {animation-name:none}
   }
   :is(.action,.top a,.calendar-row,.hero-caption) {transition:background-color .22s,color .22s,border-color .22s,transform .25s}
   .hero-copy .action:hover {transform:translateY(-3px)}

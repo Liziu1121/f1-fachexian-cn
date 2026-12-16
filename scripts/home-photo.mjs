@@ -105,12 +105,10 @@ export function patchHeroMarkup(html) {
 }
 
 export function patchHeroPhoto(js) {
-  const start = js.indexOf('  const initialHeroStamp=');
+  // The photo no longer needs the old per-line, trophy or name animations.
+  const start = js.indexOf('  function revealLine(');
   const end = js.indexOf('  function activateMotion()', start);
   if (start < 0 || end < 0) throw new Error('Home integration point unavailable');
   return (js.slice(0,start) + js.slice(end))
-    .replace(/^\s*(?:refreshFeaturedPhoto\(\)|syncHeroCaption\(\)|document\.addEventListener\("visibilitychange",refreshFeaturedPhoto\)|setInterval\(refreshFeaturedPhoto,heroRefreshInterval\));/gm, '')
-    .replace(/  function revealHeroName\(\) \{[\s\S]*?(?=  function animateEntry)/, '')
-    .replace(/        revealLine\(hero\.querySelector\("\.hero-mark"\),28\);\s*revealHeroName\(\);/,
-      '        revealLine(hero.querySelector(".page-title"),65);');
+    .replace(/^\s*(?:refreshFeaturedPhoto\(\)|syncHeroCaption\(\)|document\.addEventListener\("visibilitychange",refreshFeaturedPhoto\)|setInterval\(refreshFeaturedPhoto,heroRefreshInterval\));/gm, '');
 }

@@ -753,7 +753,7 @@
         }
       }
       if(pointer) drop(pointer.x,pointer.y,radius,.97*(pointer.strength??1));
-      if(expansion>0) drop(center.x,center.y,radius*expansion*9.4,1);
+      if(expansion>0) drop(center.x,center.y,center.size*expansion*1.1,1);
       // Scissor both passes to the wet paper. Include the furthest possible
       // satellite, deformation, and the last fading marks after pointerleave.
       const pad=radius*2.29+.12*Math.min(w,h);
@@ -853,8 +853,9 @@
       const tilt=dy*(.085+.14*open)*(1-close)+1.75*Math.sin(inspect*pi)**4;
       yaw+=(facing-yaw)*rate;
       pitch+=(tilt-pitch)*rate;
-      const radius=size*(.117+.005*Math.sin(time*1.63));
-      const {field,bounds}=full===1 ? {} : ink(w,h,now,point,radius,full,{x,y});
+      // Keep the smaller brush independent of click and scroll coverage.
+      const radius=size*(.102+.004*Math.sin(time*1.63));
+      const {field,bounds}=full===1 ? {} : ink(w,h,now,point,radius,full,layout);
       // Finish the scan before the crown faces the viewer.
       draw({yaw,pitch,scanLine:.65*Math.sin(clamp(inspect/.415)*pi)**6,
         expose:full===1?1:0,field,bounds,now,sweepLight:point?.auto ? point.strength : 0,

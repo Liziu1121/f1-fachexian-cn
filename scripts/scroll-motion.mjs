@@ -12,7 +12,6 @@ function setupScenes(hero, flow, frames, steps) {
   const credit = hero.querySelector('.hero-reel');
   const small = matchMedia('(max-width: 760px) and (orientation: portrait)');
   const counter = flow.querySelector('.scene-index b');
-  const blade = flow.querySelector('.scene-blade');
   const captions = steps.map(step => step.querySelector('.flow-copy'));
   const clamp = x => Math.max(0, Math.min(1, x));
   const ease = x => clamp(x) ** 2 * (3 - 2 * clamp(x));
@@ -31,49 +30,52 @@ function setupScenes(hero, flow, frames, steps) {
     previousProgress = undefined;
     stage.classList.toggle('scrub', !motionPreference.matches);
     if (!motionPreference.matches) { updateMotion(); return; }
-    nextTitle.style.removeProperty('clip-path');
+    for (const caption of captions) caption.classList.remove('offscreen');
     for (const el of [copy, credit, art, plinth, helmet, nextCard, ...captions, ...frames]) {
       el.inert = false;
-      for (const key of ['clip-path','opacity','transform','visibility']) el.style.removeProperty(key);
+      for (const key of ['opacity','transform']) el.style.removeProperty(key);
     }
   };
   disable();
   motionPreference.addEventListener?.('change', disable);
 
-  // Older browsers without view timelines only measure the cards close to
-  // the viewport. Ignore the frequently replaced timing and radio entries.
+  // Without CSS view timelines, fade only the visible reading blocks.
+  // The timing board is intentionally excluded from both implementations.
   let updateCards = () => {};
   if (!CSS.supports('animation-timeline: view()') && 'IntersectionObserver' in window) {
     const cards = new Set();
-    const selector = '.story-block,.news-card,.video-card,.chapter-block,.chapter-lead,.calendar-row,.weekend-session,.podium-card,.detail-section,.garage-section,.track-history li,.following-round,.rule-item,.circuit-console,.season-honours>a,.grid-car,.live-notes';
+    const selector = '.story-block,.news-card,.news-lead,.video-card,.chapter-lead,.calendar-row,.weekend-session,.podium-card,.garage-section,.track-history li,.following-round,.rule-item,.circuit-console,.season-honours>a,.grid-car,.news-section,.news-body>p,.section-head,.chapter-block-head,.driver-card,.champion-banner,.news-detail figure,.timing,.weekend-summary,.board-podium-heading,.track-panel,.compare-driver,.follow-groups>section,.following-next,.form-profile,.video-spotlight';
     const io = new IntersectionObserver(entries => {
       for (const {target,isIntersecting} of entries) {
-        if (isIntersecting) cards.add(target);
-        else cards.delete(target);
+        if (isIntersecting) {
+          target.dataset.reading = '';
+          cards.add(target);
+        } else cards.delete(target);
       }
       updateMotion();
-    }, {rootMargin:'60px 0px'});
+    }, {rootMargin:'48px 0px'});
     const observe = el => {
       if (el.matches(selector)) io.observe(el);
       el.querySelectorAll(selector).forEach(card => io.observe(card));
     };
     const main = document.getElementById('main');
-    observe(main);
+    main.querySelectorAll('.page:not(#live)').forEach(observe);
     new MutationObserver(records => {
       for (const {target,addedNodes} of records) {
         if (target.closest('#live')) continue;
         for (const el of addedNodes) if (el.nodeType === 1) observe(el);
       }
     }).observe(main,{childList:true,subtree:true});
-    updateCards = view => {
+    updateCards = (view, header) => {
+      const height = Math.max(1,view-header);
       const changes = Array.from(cards, el => {
-        const top = el.getBoundingClientRect().top - Number(el.dataset.lift || 0);
-        return [el, Math.round(22 * range(top/view,.82,1))];
+        const {top,bottom} = el.getBoundingClientRect();
+        const enter = range((view-top)/height,0,.14);
+        const exit = range((bottom-header)/height,0,.09);
+        return [el, Math.min(.45+.55*enter,.58+.42*exit).toFixed(2)];
       });
-      for (const [el,lift] of changes) {
-        if (Number(el.dataset.lift || 0) === lift) continue;
-        el.dataset.lift = lift;
-        el.style.setProperty('--card-lift', lift+'px');
+      for (const [el,opacity] of changes) {
+        if (el.style.getPropertyValue('--read-opacity') !== opacity) el.style.setProperty('--read-opacity',opacity);
       }
     };
   }
@@ -99,66 +101,33 @@ function setupScenes(hero, flow, frames, steps) {
     copy.inert = credit.inert = out === 1;
     nextCard.inert = enter < .7;
     nextCard.style.opacity = enter;
-    nextCard.style.transform = `translate3d(0,${50*(1-enter)}px,0)`;
-    nextTitle.style.clipPath = `inset(0 ${100*(1-enter)}% 0 0)`;
+    nextCard.style.transform = `translate3d(0,${14*(1-enter)}px,0)`;
     return progress !== target;
   }
 
-  // Draw the wipe and its leading stroke in viewport space. The incoming
-  // photo is panning & zooming, so undo its transform for the clip alone.
-  function wipe(index, t, lead = 0) {
-    if (index === 1) {
-      const points = [[0,101]];
-      for (let i = 0; i < 7; i++) {
-        const y = 101 - 102*range(t, i*.055, .67 + i*.055) - lead;
-        points.push([100*i/7,y],[100*(i+1)/7,y]);
-      }
-      return [...points, [100,101]];
-    }
-    if (index === 2) {
-      const r = 109*t + lead;
-      return [[50-r,50],[50+r*.12,50-r],[50+r,50],[50-r*.12,50+r]];
-    }
-    const x = 107 - 122*t - lead;
-    return [[x+10,0],[100,0],[100,100],[x,100]];
-  }
-  const polygon = (points, scale = 1, shift = 0) => points.map(([x,y]) =>
-    `${50+(x-50-shift)/scale}% ${50+(y-50)/scale}%`).join(',');
-
+  // Keep the lower photo opaque. Blending the next one over it avoids a
+  // dark flash halfway through, even if a lazy image has not loaded yet.
   function chapters(position, slides, view, header) {
     if (motionPreference.matches) return;
-    const base = Math.floor(position);
-    const reveal = position - base;
-    const index = Math.round(position);
-    const number = String(index + 1).padStart(2, '0');
+    const number = String(Math.round(position) + 1).padStart(2, '0');
     if (counter.textContent !== number) counter.textContent = number;
-    const cut = wipe(base, reveal);
-    const stroke = wipe(base, reveal, base === 1 ? 1.3 : .8);
-    blade.style.clipPath = `polygon(evenodd,${polygon([...cut,cut[0],...stroke,stroke[0]])})`;
-    blade.style.background = base === 1 ? 'var(--ice)' : 'var(--red)';
-    blade.style.opacity = Math.sin(reveal*Math.PI);
-    const loaded = frames.map(frame => frame.complete && frame.naturalWidth > 0);
-    const fallback = loaded[base] ? base : loaded.findIndex(Boolean);
+    let back = -1, front = -1;
     frames.forEach((frame, i) => {
-      const front = i === base + 1 && loaded[i] && i !== fallback;
-      frame.style.opacity = i === fallback || front ? 1 : 0;
-      const delta = Math.min(1, Math.max(-1, i-position));
-      const scale = 1.025 + Math.abs(delta)*.13;
-      const shift = delta*3;
-      frame.style.clipPath = front ? `polygon(${polygon(cut,scale,shift)})` : 'none';
-      frame.style.transform = `translate3d(${shift}%,0,0) scale(${scale})`;
-      const offset = (slides[i].top - header)/Math.max(1, view-header);
-      const fade = range(Math.abs(offset), .13, .58);
+      if (!frame.complete || !frame.naturalWidth) return;
+      if (i <= position) back = i;
+      else if (front < 0) front = i;
+    });
+    const mix = back < 0 ? 1 : front < 0 ? 0 : range((position-back)/(front-back),.12,.88);
+    frames.forEach((frame, i) => {
+      frame.style.opacity = i === back ? 1 : i === front ? mix : 0;
+      const slide = slides[i];
+      const offset = slide.top + slide.height/2 - (view+header)/2;
+      const distance = Math.abs(offset)/Math.max(1,slide.height);
       const caption = captions[i];
-      caption.style.transform = `translate3d(${-6*fade}%,${-offset*(view-header)*.68}px,0)`;
+      const fade = range(distance,.23,.58);
       caption.style.opacity = 1-fade;
-      const distance = Math.abs(offset);
-      const detail = 1-range(distance, .08, .38);
-      caption.style.setProperty('--shutter', (range(distance, .28, .57)*108-4)+'%');
-      caption.style.setProperty('--cut', (1-range(distance, .12, .39))*100+'%');
-      caption.style.setProperty('--lift', (1-detail)*30+'px');
-      caption.style.setProperty('--detail', detail);
-      caption.classList.toggle('offscreen', detail === 0);
+      caption.style.transform = `translateY(${-offset*.32}px)`;
+      caption.classList.toggle('offscreen', fade > .9);
     });
   }
 
@@ -174,7 +143,7 @@ export function patchScroll(app, html, replace) {
   markup('<section class="hero"','<div class="hero-scroll"><section class="hero"');
   markup('      <div class="hero-copy frame">',card+'\n      <div class="hero-copy frame">');
   markup('    <section class="frame circuit-console"', '    </div>\n    <section class="frame circuit-console"');
-  markup('<div class="flow-meter"></div>', '<div class="scene-blade"></div><div class="scene-index"><b>01</b><span>/ 04</span></div><div class="flow-meter"></div>');
+  markup('<div class="flow-meter"></div>', '<div class="scene-index"><b>01</b><span>/ 04</span></div><div class="flow-meter"></div>');
   const anchor='    const glide=[...document.querySelectorAll("[data-glide]")];';
   edit(anchor, anchor+'\n    const scenes=('+setupScenes+')(hero,flow,frames,steps);');
   edit('const heroTop=home?hero.getBoundingClientRect().top:0;', 'const heroTop=home?hero.parentElement.getBoundingClientRect().top:0;');
@@ -189,7 +158,7 @@ export function patchScroll(app, html, replace) {
   edit('if (!supportsMotion) return;\n    const hero=qs(".hero");','const hero=qs(".hero");');
   edit('position+(input-position)*.24', 'position+(input-position)*blend');
   edit('if(home) hero.style.setProperty("--parallax",clamp(-heroTop*.16,0,58)+"px");',
-    'scenes.updateCards(view);\n      if(home && heroTop > -2*view && scenes.opening(heroTop,headerHeight,blend)) schedule();');
+    'scenes.updateCards(view,headerHeight);\n      if(home && heroTop > -2*view && scenes.opening(heroTop,headerHeight,blend)) schedule();');
   const observer = app.indexOf('    if ("IntersectionObserver" in window) {',app.indexOf('  function activateMotion()'));
   const render = app.indexOf('    let previousFrame;',observer);
   if (observer<0 || render<0) throw Error('Missing motion loop');
@@ -199,6 +168,6 @@ export function patchScroll(app, html, replace) {
   if(from<0||to<0) throw new Error('Season flow renderer changed');
   edit(app.slice(from,to),'      scenes.chapters(position,slides,view,headerHeight);\n');
   edit('flow.style.setProperty("--flow-header",headerHeight+"px");',
-    'flow.style.setProperty("--flow-header",headerHeight+"px");\n      qs("#home").style.setProperty("--mast",headerHeight+"px");');
+    'flow.style.setProperty("--flow-header",headerHeight+"px");\n      qs("#main").style.setProperty("--mast",headerHeight+"px");');
   return {app,html};
 }
