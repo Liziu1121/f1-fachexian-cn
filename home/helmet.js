@@ -76,28 +76,30 @@
     }
     box(-1024,0,2048,1024,white);
     if (crown) {
-      ctx.translate(0,485);
-      ctx.scale(.92,1.17);
+      ctx.translate(0,545);
+      ctx.scale(1.046,.976);
       for (const [radius,color] of [[344,'#a2a7b5'],[339,white],[331,red],[325,white],[313,'#ba0913'],[293,'#ee1016']]) disk(0,0,radius,color);
       sides(()=>{
-        path('M0 300 L21 282 43 298 62 274 93 288 122 240 149 247 223 168 181 156 242 126 268 56 228 72 Q301 20 281 -70 L251 -60 Q276 -142 208 -206 L200 -170 159 -223 100 -237 95 -276 0 -299',white,12);
-        path('M0 -267 L88 -174 132 -206 198 -127 195 -72 170 -21 213 75 116 170 61 109 0 214','#b20714');
-        path('M0 297 L19 272 33 291 56 261 75 286 106 152 64 70 36 118 0 85Z',white);
-        path('M0 264 L22 242 32 251 56 212 72 229 82 180 63 102 41 154 27 124 0 150Z',red);
-        path('M114 128 L177 184 227 138 162 99 202 95 139 37',white,10);
+        path('M0 289 C58 293 67 239 84 118 L51 149 39 121 27 146 13 117 0 135Z',white);
+        path('M0 255 L16 271 24 247 35 261 47 228 60 242 69 159 52 175 39 148 28 163 12 146 0 154Z',red);
+        path('M0 -272 L62 -243 105 -184 160 -211 216 -157 190 -151 265 -62 211 -91 179 -4 195 68 130 151 0 65Z','#c60613');
+        path('M92 241 L140 175 209 119 186 77 230 26 198 49 169 81 191 116 125 169Z',white);
+        path('M87 184 L135 120 112 85 173 54 132 102 154 122Z',white);
+        path('M178 55 Q257 11 250 -51 Q248 -83 195 -79 L122 -65 178 -92 Q270 -121 267 -53 Q264 8 178 55Z',white);
+        path('M58 -251 Q143 -233 197 -181 L165 -183 242 -110 196 -120 124 -180 162 -172 Q125 -207 58 -228Z',white);
       });
       // In a top view looking from the rear, the front of the car is up.
       ctx.rotate(pi);
-      ctx.translate(0,19);
-      ctx.scale(1.19,.687);
-      const heart='M0 180 L-146 17 Q-186 -22 -147 -66 L-97 -114 Q-62 -142 -24 -103 L0 -79 24 -103 Q62 -142 97 -114 L147 -66 Q186 -22 146 17Z';
+      ctx.translate(0,62);
+      ctx.scale(1.145,1.09);
+      const heart='M0 180 L-152 -2 Q-167 -25 -133 -74 Q-106 -114 -79 -114 L-36 -114 0 -78 36 -114 79 -114 Q106 -114 133 -74 Q167 -25 152 -2Z';
       path(heart,black,36);
       path(heart,white,15);
       path(heart,'#e51118');
       label('JOHAN',0,20,155,66,black);
-      path('M-205 43 H205 L171 116 H-171Z',black);
-      path('M-179 54 H179 L155 100 H-155Z',white);
-      label('ALWAYS IN OUR HEARTS',0,89,274,32,black);
+      path('M-187 39 H187 L138 119 H-138Z',black);
+      path('M-165 51 H165 L129 105 H-129Z',white);
+      label('ALWAYS IN OUR HEARTS',0,89,254,32,black);
       return canvas;
     }
 
@@ -265,9 +267,14 @@
       const depth=curve(face>0?2:3);
       const rim=.017*smooth((t-.949)*132)-.009*smooth((t-.984)*100);
       const lip=lift+rim-.042*channel;
-      const chin=front*jaw*(.095*front*front-.133*flank*flank);
-      return [flank*(width+lip), .92-1.72*t-.052*face*t**3-.075*front**4*t**3,
-        face*(depth+lip)+chin-.045];
+      // Give the forehead broader shoulders and allow the cheek panels
+      // to converge on a short, flat chin instead of a pointed nose.
+      const crown=smooth(t/.22);
+      const temple=face*face*crown*(face>0 ? .102+.082*jaw : .143);
+      const corner=flank*flank*crown*(face>0 ? .103+.144*jaw : .229);
+      const chin=front*jaw*(.052*front*front-.105*flank*flank);
+      return [flank*(width*(1+temple)+lip), .92-1.72*t-.052*face*t**3-.075*front**4*t**3,
+        face*(depth*(1+corner)+lip)+chin-.045];
     }
     function aperture(x) {
       const top=.306+.031*Math.sin(x*pi*.86)**2;
@@ -275,7 +282,15 @@
       return [top,bottom];
     }
     const vertices=[], indices=[];
-    function grid(kind,nu,nv,point) {
+    // Shorten the fore-aft dimension consistently for all fittings and
+    // surfaces before computing their normals, in every orientation.
+    const depthScale=.89;
+    function grid(kind,nu,nv,sample) {
+      const point=(u,v)=>{
+        const p=sample(u,v);
+        p[2]*=depthScale;
+        return p;
+      };
       const base=vertices.length/9;
       for (let j=0;j<=nv;j++) for (let i=0;i<=nu;i++) {
         const u=i/nu,v=j/nv, p=point(u,v);
@@ -307,7 +322,8 @@
     grid(2,72,14,(u,v)=>{
       const x=2*u-1;
       const p=body(pi+x*(1.03-.11*v),.206+.187*v+.03*x*x,.008);
-      p[2]-=.158*v*(1-x**4);
+      const edge=-1.215+.046*x*x+.339*x**6;
+      p[2]+=(edge-p[2])*smooth(v)*(1-.35*x**8);
       p[1]+=(.104-.07*x*x)*v;
       return p;
     });
@@ -318,11 +334,11 @@
     // Face shield pivots and the central tab protrude from the shell.
     for (const sign of [-1,1]) {
       // Stepped visor pivot: recessed titanium fastener inside an anodised flange.
-      grid(4,64,4,(u,v)=>[sign*(.704+.099*v),.193+.125*Math.sin(2*pi*u),.165+.125*Math.cos(2*pi*u)]);
+      grid(4,64,4,(u,v)=>[sign*(.704+.099*v),.193+.125*Math.sin(2*pi*u),.165+.125*Math.cos(2*pi*u)/depthScale]);
       grid(4,64,16,(u,v)=>{
         const r=.128*(1-v);
         const h=.023*smooth(v*8)+.009*smooth((v-.24)*44)-.014*smooth((v-.5)*36);
-        return [sign*(.803+h),.193+r*Math.sin(u*2*pi),.165+r*Math.cos(u*2*pi)];
+        return [sign*(.803+h),.193+r*Math.sin(u*2*pi),.165+r*Math.cos(u*2*pi)/depthScale];
       });
       grid(5,32,18,(u,v)=>{
         const a=sign*(.002+u*(.223-.117*v**2));
@@ -341,7 +357,7 @@
         const lift=.003+.03*Math.sin(pi*u)**.55*Math.sin(.5*pi*(1-v));
         return body(a,t,lift);
       });
-      for(const [a,t] of [[.38,.056],[.59,.111],[.89,.157]]) {
+      for(const [a,t] of [[.48,.009],[.705,.045]]) {
         grid(6,24,16,(u,v)=>{
           const lip=Math.sin(pi*u)**.55*(.009+.047*smooth(v*1.3));
           const p=body(sign*(a+(u-.5)*(.16+.09*v)),t+.047*v,.005+lip);
@@ -378,14 +394,14 @@
     precision highp float;
     varying vec3 n, uv, model, eye;
     uniform sampler2D paint, top, visor, trail, paper;
-    uniform float progress, clock, reveal;
+    uniform float progress, clock, reveal, sweepLight;
     uniform vec2 screen;
     float band(float x, float w, float blur) {
       return 1.-smoothstep(w,w+blur,abs(x));
     }
     void main() {
       vec2 here=vec2(gl_FragCoord.x,screen.y-gl_FragCoord.y)/screen;
-      float wet=1., rim=0., bloom=0., tint=0., tide=0.;
+      float wet=1., rim=0., bloom=0., tint=0., tide=0., shine=0.;
       vec3 pearl=vec3(.65,.78,.86);
       if (reveal<.5) {
         // Noise follows the liquid at large scales but stays anchored to
@@ -394,25 +410,31 @@
         vec2 p=gl_FragCoord.xy/side;
         vec2 wind=vec2(.021,-.033)*clock;
         vec2 ripple=texture2D(paper,1.85*p+wind).rg-.5;
-        vec2 curl=texture2D(paper,4.3*p+.44*ripple-wind).rg-.5;
-        vec3 grit=texture2D(paper,11.7*p+.6*curl).rgb-.5;
+        vec2 curl=texture2D(paper,3.6*p+.25*ripple-wind).rg-.5;
+        vec3 grit=texture2D(paper,9.2*p+.33*curl).rgb-.5;
         float tooth=texture2D(paper,gl_FragCoord.xy/256.).b-.5;
-        vec2 bend=.083*ripple+.035*curl+.008*grit.rg;
+        vec2 bend=.055*ripple+.016*curl+.002*grit.rg;
         float d=texture2D(trail,here+bend*side/screen).a;
-        float dry=texture2D(trail,here+(bend*.72+.014*curl)*side/screen).a;
-        float value=d+(.24*grit.r+.23*curl.x+.053*tooth)*smoothstep(.02,.22,d);
+        float dry=texture2D(trail,here+(bend*.82+.008*curl)*side/screen).a;
+        float value=d+(.081*grit.r+.124*curl.x+.015*tooth)*smoothstep(.02,.22,d);
         wet=smoothstep(.31,.54,value);
-        float bleed=smoothstep(.045,.38,dry+.33*grit.g*dry);
-        rim=band(value-.415,.001,.058)*(.60+.7*grit.g+.22*tooth);
-        tide=band(dry+.065*curl.x-.204,.003,.028)*(.57+.49*grit.g);
+        float bleed=smoothstep(.105,.39,dry+.14*grit.g*dry);
+        rim=band(value-.415,.004,.064)*(.72+.34*grit.g+.09*tooth);
+        tide=band(dry+.037*curl.x-.22,.003,.038)*(.57+.49*grit.g);
         bloom=(bleed+.22*tide)*(1.-wet);
-        tint=clamp(.54+curl.y+grit.r+.34*tooth,0.,1.);
+        tint=clamp(.54+curl.y+.63*grit.r+.17*tooth,0.,1.);
         pearl=mix(vec3(.31,.45,.58),vec3(.91,.95,.98),tint);
+        // A travelling highlight follows the edge of an occasional free drop.
+        if (sweepLight>0.) {
+          float glint=.5+.5*cos(22.*p.x+13.*p.y-7.*clock);
+          shine=sweepLight*(.24+.76*glint*glint);
+          pearl=mix(pearl,vec3(.47,.9,1.),shine);
+        }
       }
       if (uv.z < -1.5) {
         // Dark indigo wash, translucent back-runs and a thin broken wet edge.
-        float a=clamp(wet*.45+bloom*(.34+.5*tint)+rim*.25+tide*.28,0.,1.)*(1.-reveal);
-        vec3 ink=mix(vec3(.012,.026,.063),pearl,.07*tint+.58*rim+.34*tide);
+        float a=clamp(wet*.45+bloom*(.27+.32*tint)+rim*(.34+.45*shine)+tide*.2,0.,1.)*(1.-reveal);
+        vec3 ink=mix(vec3(.012,.026,.063),pearl,.07*tint+(.58+.39*shine)*rim+.28*tide);
         gl_FragColor=vec4(ink*a,a);
         return;
       }
@@ -437,8 +459,8 @@
         +vec3(.98,.36,.27)*band(angle-2.22,.058,.12)*band(y,.53,.33);
       float light=.51+.38*key+.085*N.y+.126*abs(N.x)+.074*max(N.z,0.);
       vec3 albedo=texture2D(paint,uv.xy).rgb;
-      vec2 cap=vec2(.5)+model.xz*vec2(.652,.469);
-      albedo=mix(albedo,texture2D(top,cap).rgb,1.-smoothstep(.094,.114,uv.y));
+      vec2 cap=vec2(.5)+model.xz*vec2(.652,.527);
+      albedo=mix(albedo,texture2D(top,cap).rgb,1.-smoothstep(.106,.122,uv.y));
       float sill=smoothstep(.687,.714,uv.y);
       float shadow=mix(1.,.66+.34*sill,step(.66,uv.y)*smoothstep(.42,1.,model.z));
       vec3 c=albedo*light*shadow+lights;
@@ -514,7 +536,7 @@
       if (uv.z<.5 && uv.y>.15) ink+=engrave*.62;
       c=mix(ink,c,1.-smoothstep(-.05,.03,sweep));
       c+=band(sweep,.008,.04)*vec3(1.,.19,.12);
-      c=mix(c,pearl,.27*rim+.12*bloom);
+      c=mix(c,pearl,(.31+.64*shine)*rim+.08*bloom);
       gl_FragColor=vec4(c*coverage,coverage);
     }`;
 
@@ -593,17 +615,18 @@
     // Also initialise the sampler for a first frame opened directly in full view.
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
     gl.uniform1i(gl.getUniformLocation(program,'trail'),3);
-    const uniforms=Object.fromEntries(['screen','clock','reveal'].map(k=>[k,gl.getUniformLocation(program,k)]));
+    const uniforms=Object.fromEntries(['screen','clock','reveal','sweepLight'].map(k=>[k,gl.getUniformLocation(program,k)]));
     gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     const rotate=(yaw,pitch)=>{
       const a=Math.cos(yaw), b=Math.sin(yaw), c=Math.cos(pitch), d=Math.sin(pitch);
       gl.uniformMatrix3fv(rot,false,[a,b*d,-b*c, 0,c,d, b,-a*d,a*c]);
     };
-    return ({yaw,pitch,scanLine,expose,field,bounds,now,x,y,size})=>{
+    return ({yaw,pitch,scanLine,expose,field,bounds,now,sweepLight=0,x,y,size})=>{
       if (!expose) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,field);
       gl.uniform2f(uniforms.screen,canvas.width,canvas.height);
       gl.uniform1f(uniforms.clock,now/1000);
       gl.uniform1f(uniforms.reveal,expose);
+      gl.uniform1f(uniforms.sweepLight,sweepLight);
       gl.uniform1f(scan,scanLine);
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
@@ -642,7 +665,7 @@
       const pixels=mask.getImageData(0,0,field.width,field.height);
       for (let y=0,i=3;y<field.height;y++) for(let x=0;x<field.width;x++,i+=4) {
         const n=4*((x&255)+(y&255)*256);
-        const jitter=(grain[n]-127)*.56+(grain[n+2]-128)*.22;
+        const jitter=(grain[n]-127)*.38+(grain[n+2]-128)*.064;
         const alpha=pixels.data[i];
         pixels.data[i]=alpha>0?(alpha+jitter-86)*4:0;
       }
@@ -658,7 +681,7 @@
   }
 
   // Interpolate by travel distance, not by the number of pointer events.
-  // Each dab has a wet core, stray bristles and a fan of detached droplets.
+  // Build a continuous wet core with a few detached beads.
   function liquid() {
     const field=document.createElement('canvas'),stamp=document.createElement('canvas');
     stamp.width=stamp.height=96;
@@ -674,16 +697,16 @@
       ctx.drawImage(stamp,x-r,y-r,r*2,r*2);
     };
     let serial=0;
-    function dab(x,y,angle,at,speed) {
+    function dab(x,y,angle,at,speed,auto,strength) {
       const phase=++serial*2.39996;
+      // Leave a few small beads along the stroke, not a spray on every stamp.
       const scatter=[];
-      for (let i=0;i<8;i++) {
-        const a=angle+Math.sin(phase*5+i*21)*1.21+(i%2?-1:1)*1.61;
-        const distance=.68+.35*(1+Math.cos(phase*3+i*4))+.15*speed;
-        const size=i<2?.16+.085*Math.sin(phase+i):.034+.092*Math.cos(phase*5+i)**6;
-        scatter.push({x:Math.cos(a)*distance,y:Math.sin(a)*distance,r:size});
+      if(serial%3===1) {
+        const a=angle+(serial%2 ? -1 : 1)*(1.65+.44*Math.sin(phase));
+        const distance=.78+.18*Math.cos(phase*3)+.15*speed;
+        scatter.push({x:Math.cos(a)*distance,y:Math.sin(a)*distance,r:.14+.047*Math.sin(phase)});
       }
-      trail.push({x,y,angle,at,scatter,speed,phase});
+      trail.push({x,y,at,scatter,speed,phase,auto,strength});
     }
     return (w,h,now,pointer,radius,expansion,center)=>{
       const factor=Math.min(.8,980/w);
@@ -695,19 +718,22 @@
       ctx.setTransform(factor,0,0,factor,0,0);
       ctx.clearRect(0,0,w,h);
       ctx.globalCompositeOperation='source-over';
-      while(trail.length && (now-trail[0].at>920 || trail.length>48)) trail.shift();
+      while(trail.length && (now-trail[0].at>760 || trail.length>48)) trail.shift();
       if(pointer) {
         const last=trail.at(-1);
         const dx=last?pointer.x-last.x:0,dy=last?pointer.y-last.y:0;
         const dist=Math.hypot(dx,dy),elapsed=last?now-last.at:0;
-        if(!last || elapsed>220 || dist>radius*4.3) dab(pointer.x,pointer.y,0,now,0);
+        const {auto=false,strength=1}=pointer;
+        if(!last || last.auto!==auto || elapsed>220 || dist>radius*4.3) {
+          dab(pointer.x,pointer.y,0,now,0,auto,strength);
+        }
         else if(dist>radius*.135) {
           const count=Math.ceil(dist/(radius*.24));
           for(let i=1;i<=count;i++) {
             const f=i/count;
-            dab(last.x+dx*f,last.y+dy*f,Math.atan2(dy,dx),last.at+elapsed*f,clamp(dist/Math.max(1,elapsed)/2.5));
+            dab(last.x+dx*f,last.y+dy*f,Math.atan2(dy,dx),last.at+elapsed*f,clamp(dist/Math.max(1,elapsed)/2.5),auto,strength);
           }
-        } else last.at=now;
+        } else {last.at=now;last.strength=strength;}
       }
       let left=w,top=h,right=0,bottom=0;
       for(const point of trail) {
@@ -715,18 +741,18 @@
         top=Math.min(top,point.y);
         right=Math.max(right,point.x);
         bottom=Math.max(bottom,point.y);
-        const age=clamp((now-point.at)/920);
-        const k=1-smooth(age);
-        const r=radius*(.84-.26*point.speed+.12*Math.cos(point.phase))*(.36+.64*k);
-        const x=point.x+Math.sin(point.phase)*age*radius*.21;
-        const y=point.y+age*radius*(.18+.11*Math.cos(point.phase));
+        const age=clamp((now-point.at)/760);
+        const k=(1-smooth(age))*point.strength;
+        const r=radius*(.84-.23*point.speed+.055*Math.cos(point.phase))*(.36+.64*k);
+        const x=point.x+Math.sin(point.phase)*age*radius*.085;
+        const y=point.y+age*radius*(.135+.053*Math.cos(point.phase));
         drop(x,y,r,k*.9);
         for(const s of point.scatter) {
           const spread=radius*(.83+age*.21);
           drop(x+s.x*spread,y+s.y*spread,r*s.r*(1+.43*age),k*.85);
         }
       }
-      if(pointer) drop(pointer.x,pointer.y,radius,.97);
+      if(pointer) drop(pointer.x,pointer.y,radius,.97*(pointer.strength??1));
       if(expansion>0) drop(center.x,center.y,radius*expansion*9.4,1);
       // Scissor both passes to the wet paper. Include the furthest possible
       // satellite, deformation, and the last fading marks after pointerleave.
@@ -739,6 +765,19 @@
     };
   }
 
+  // A short arc across the visor, a low return, then a diagonal pass.
+  // Each pass is bracketed by a clear portrait, including after interaction.
+  function glide(index,t,{size,x,y}) {
+    const u=.74*t+.26*smooth(t);
+    const arc=Math.sin(u*pi);
+    const strength=smooth(t/.17)*smooth((1-t)/.21);
+    const path=index%3;
+    const dx=path===0 ? -.34+.68*u : path===1 ? .31-.64*u : -.29+.58*u;
+    const dy=path===0 ? .005-.139*arc+.051*u :
+      path===1 ? -.205+.34*u+.052*arc : .188-.424*u+.035*Math.sin(2*pi*u);
+    return {x:x+size*dx,y:y+size*dy,strength,auto:true};
+  }
+
   function mount(stage) {
     const hero=stage.closest('.hero');
     const canvas=hero.querySelector('.ink-scene');
@@ -748,8 +787,23 @@
     if (!('IntersectionObserver' in window && 'ResizeObserver' in window)) return;
     let draw, frame, last, visible=false, start, unsupported=false, layout;
     let progress=0, offset=0, yaw=0, pitch=0, mouse, press, locked=false, open=0;
-    let touched=false, nudge=0;
+    let nudge=0, pass=0, wake, due, flight;
     const ink=liquid();
+    function postpone(delay=4800) {
+      clearTimeout(wake);
+      wake=flight=undefined;
+      due=performance.now()+delay;
+    }
+    function idleDrop(now) {
+      if (progress!==0 || locked || press || open>0) return;
+      due??=now+2150;
+      if (now<due) return;
+      flight??=now;
+      const t=(now-flight)/1750;
+      if (t<1) return glide(pass,t,layout);
+      nudge=now;
+      postpone([6500,8200,7200][pass++%3]);
+    }
     function request() {
       if (!unsupported && !frame && visible && !document.hidden && !reduce.matches && photo.naturalWidth && fallback.naturalWidth) frame=requestAnimationFrame(render);
     }
@@ -784,38 +838,46 @@
       open+=(target-open)*rate;
       if (Math.abs(open-target)<.003) open=target;
       const full=Math.max(open,close);
-      let point=mouse;
-      // Before the first gesture, demonstrate a diagonal sweep over the eyes.
-      if (!touched && time>=0 && progress===0) {
-        const phase=(time%5.8)/4;
-        if (phase<1) point={x:x+size*.276*Math.cos(phase*pi*1.43+.38),
-          y:y+size*(.155*Math.cos(phase*pi*2.48+.35)-.035)};
+      if (mouse && !press && !locked && now-nudge>1380) {
+        mouse=undefined;
+        nudge=now;
       }
+      const point=mouse || idleDrop(now);
       const dx=point?clamp((point.x-x)/(.47*size),-1,1):0;
       const dy=point?clamp((point.y-y)/(.44*size),-1,1):0;
       const inspect=smooth((progress-.25)/.75);
-      const facing=dx*(.17+.3*open)*(1-close)+offset+inspect*pi*(2+.2*smooth(2*inspect-1));
-      const tilt=dy*(.085+.14*open)*(1-close)+1.48*Math.sin(inspect*pi)**6;
+      // Slow the turn briefly as the camera clears the visor.
+      const mid=inspect-.5;
+      const turn=inspect-.71*mid*Math.exp(-mid*mid*26);
+      const facing=dx*(.17+.3*open)*(1-close)+offset+turn*pi*(2+.2*smooth(2*turn-1));
+      const tilt=dy*(.085+.14*open)*(1-close)+1.75*Math.sin(inspect*pi)**4;
       yaw+=(facing-yaw)*rate;
       pitch+=(tilt-pitch)*rate;
       const radius=size*(.117+.005*Math.sin(time*1.63));
       const {field,bounds}=full===1 ? {} : ink(w,h,now,point,radius,full,{x,y});
       // Finish the scan before the crown faces the viewer.
       draw({yaw,pitch,scanLine:.65*Math.sin(clamp(inspect/.415)*pi)**6,
-        expose:full===1?1:0,field,bounds,now,
+        expose:full===1?1:0,field,bounds,now,sweepLight:point?.auto ? point.strength : 0,
         x:x*ratio,y:y*ratio,size:Math.round(size*ratio)});
       stage.classList.add('rendered');
       stage.classList.toggle('inspecting',locked && open>.95 && Math.abs(offset)>.38);
-      if ((point && full<1) || !touched && progress===0 || now-nudge<980 || open!==target ||
-          Math.abs(yaw-facing)+Math.abs(pitch-tilt)>.0005) request();
+      if ((point && full<1) || now-nudge<810 || open!==target ||
+          Math.abs(yaw-facing)+Math.abs(pitch-tilt)>.0005) {
+        request();
+      } else if (!wake && progress===0 && !locked && !press && due!=null) {
+        // No animation loop during the quiet part of the cycle.
+        wake=setTimeout(()=>{wake=undefined;request();},Math.max(0,due-now));
+      }
     }
     function clear() {
+      postpone();
       mouse=press=undefined;
       nudge=performance.now();
       request();
     }
     canvas.addEventListener('webglcontextlost',event=>{
       event.preventDefault();
+      postpone();
       stage.classList.remove('rendered','inspecting');
       draw=undefined;
       unsupported=true;
@@ -831,12 +893,13 @@
     observer.observe(hero);
     photo.addEventListener('load',request);
     fallback.addEventListener('load',request);
-    document.addEventListener('visibilitychange',request);
-    reduce.addEventListener('change',request);
+    document.addEventListener('visibilitychange',clear);
+    reduce.addEventListener('change',clear);
     function trace(e) {
       if (reduce.matches || !e.isPrimary) return;
       const box=hero.getBoundingClientRect();
-      touched=true;
+      postpone();
+      nudge=performance.now();
       mouse={x:e.clientX-box.x,y:e.clientY-box.y};
       if (press && (press.moved || Math.abs(e.clientX-press.x)>5)) {
         press.moved=true;
@@ -853,6 +916,8 @@
       trace(e);
     });
     canvas.addEventListener('pointerup',e=>{
+      postpone();
+      nudge=performance.now();
       if (press && !press.moved && progress<.22) {
         locked=!locked;
         if (!locked) offset=0;
@@ -865,7 +930,8 @@
     canvas.addEventListener('keydown',e=>{
       if (!['ArrowLeft','ArrowRight','Home',' ','Enter','Escape'].includes(e.key)) return;
       e.preventDefault();
-      touched=true;
+      postpone();
+      nudge=performance.now();
       if (e.key.startsWith('Arrow')) {
         locked=true;
         offset=clamp(offset+(e.key==='ArrowLeft'?-1:1)*pi/12,-.52,.52);
@@ -877,6 +943,7 @@
     });
     return value=>{
       if (value!==progress) {
+        if (value===0 || progress===0) postpone();
         layout=undefined;
         if (value>.25) {locked=false;offset=0;}
       }
