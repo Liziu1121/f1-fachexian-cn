@@ -1,3 +1,4 @@
+import { installMotion } from '../src/motion/build.mjs';
 import { patchTransition } from './page-transition.mjs';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { Script } from 'node:vm';
@@ -111,7 +112,7 @@ async function previousSnapshot() {
 
 async function versionAssets() {
   const index = join(site, 'index.html');
-  let page = await readText(index);
+  let page = await installMotion(site, await readText(index), replaceOnce);
   for (const file of ['live.css', 'circuit-sectors.css', 'home.css', 'helmet.js', 'ver-abu-dhabi.webp', 'driver.webp','portrait.webp', 'content-data.js', 'circuit-sectors.js', 'breaking-news.js', 'positions.js', 'translation.js', 'live.js', 'regulations.js', 'locale.js', 'video.js', 'app.js']) {
     const content = await readFile(join(site, file));
     if (file.endsWith('.js')) new Script(content.toString('utf8'), { filename: file });

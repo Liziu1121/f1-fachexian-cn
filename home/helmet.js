@@ -682,7 +682,7 @@
 
   // Interpolate by travel distance, not by the number of pointer events.
   // Build a continuous wet core with a few detached beads.
-  function liquid() {
+  function liquid(fadeMs) {
     const field=document.createElement('canvas'),stamp=document.createElement('canvas');
     stamp.width=stamp.height=96;
     const ctx=field.getContext('2d',{willReadFrequently:true}),pen=stamp.getContext('2d');
@@ -718,7 +718,7 @@
       ctx.setTransform(factor,0,0,factor,0,0);
       ctx.clearRect(0,0,w,h);
       ctx.globalCompositeOperation='source-over';
-      while(trail.length && (now-trail[0].at>760 || trail.length>48)) trail.shift();
+      while(trail.length && (now-trail[0].at>fadeMs || trail.length>48)) trail.shift();
       if(pointer) {
         const last=trail.at(-1);
         const dx=last?pointer.x-last.x:0,dy=last?pointer.y-last.y:0;
@@ -741,7 +741,7 @@
         top=Math.min(top,point.y);
         right=Math.max(right,point.x);
         bottom=Math.max(bottom,point.y);
-        const age=clamp((now-point.at)/760);
+        const age=clamp((now-point.at)/fadeMs);
         const k=(1-smooth(age))*point.strength;
         const r=radius*(.84-.23*point.speed+.055*Math.cos(point.phase))*(.36+.64*k);
         const x=point.x+Math.sin(point.phase)*age*radius*.085;
@@ -788,7 +788,8 @@
     let draw, frame, last, visible=false, start, unsupported=false, layout;
     let progress=0, offset=0, yaw=0, pitch=0, mouse, press, locked=false, open=0;
     let nudge=0, pass=0, wake, due, flight;
-    const ink=liquid();
+    const brush=window.F1Motion?.config.brush ?? {holdMs:1380,fadeMs:760};
+    const ink=liquid(brush.fadeMs);
     function postpone(delay=4800) {
       clearTimeout(wake);
       wake=flight=undefined;
@@ -838,7 +839,7 @@
       open+=(target-open)*rate;
       if (Math.abs(open-target)<.003) open=target;
       const full=Math.max(open,close);
-      if (mouse && !press && !locked && now-nudge>1380) {
+      if (mouse && !press && !locked && now-nudge>brush.holdMs) {
         mouse=undefined;
         nudge=now;
       }
@@ -862,7 +863,7 @@
         x:x*ratio,y:y*ratio,size:Math.round(size*ratio)});
       stage.classList.add('rendered');
       stage.classList.toggle('inspecting',locked && open>.95 && Math.abs(offset)>.38);
-      if ((point && full<1) || now-nudge<810 || open!==target ||
+      if ((point && full<1) || now-nudge<brush.fadeMs+50 || open!==target ||
           Math.abs(yaw-facing)+Math.abs(pitch-tilt)>.0005) {
         request();
       } else if (!wake && progress===0 && !locked && !press && due!=null) {

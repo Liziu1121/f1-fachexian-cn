@@ -20,8 +20,10 @@ function startIntro(show) {
 
 export function patchTransition(app, html, replace) {
   const edit = (from,to) => { app = replace(app,from,to,'app.js'); };
-  // Keep the mirror's native view transition, focus and scroll restoration.
-  // Page changes and article navigation share one fade. Updating data doesn't.
+  // The curtain wraps the existing revision-checked commit. Keep the native
+  // transition as a fallback and leave focus and scroll restoration to the app.
+  const native = '    if (animate && document.startViewTransition) {';
+  edit(native, '    if (window.F1Motion?.route(commit, animate)) return;\n' + native);
   edit('if (restoreFocus) menuButton.focus();', 'if (restoreFocus) menuButton.focus({preventScroll:true});');
   edit('    const revision=++routeRevision;', `    if (initial) (${startIntro})(page==="home" && !motionPreference.matches);
     const revision=++routeRevision;`);
