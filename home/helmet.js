@@ -806,16 +806,20 @@
       postpone([6500,8200,7200][pass++%3]);
     }
     function request() {
-      if (!unsupported && !frame && visible && !document.hidden && !reduce.matches && photo.naturalWidth && fallback.naturalWidth) frame=requestAnimationFrame(render);
+      if (!unsupported && !frame && visible && !document.hidden && !reduce.matches && photo.naturalWidth && fallback.naturalWidth) frame=(window.F1Motion?.frame || requestAnimationFrame)(render);
     }
+    let pose={x:0,y:0,scale:1};
     function measure() {
       const box=hero.getBoundingClientRect();
-      const stageBox=stage.getBoundingClientRect();
+      // Same box on both layouts, independent of the stage's animated pose.
+      const stageBox=photo.parentElement.getBoundingClientRect();
       if (!box.width || !stageBox.width) return;
       const ratio=Math.min(2,devicePixelRatio,Math.sqrt(3950000/(box.width*box.height)));
       const w=Math.round(box.width*ratio), h=Math.round(box.height*ratio);
       if (canvas.width!==w || canvas.height!==h) {canvas.width=w;canvas.height=h;}
-      layout={w:box.width,h:box.height,ratio,size:stageBox.width,
+      const top=parseFloat(getComputedStyle(hero).top)||box.y;
+      layout={w:box.width,h:box.height,ratio,size:stageBox.width,left:box.x,top,
+        vw:innerWidth/100,svh:(hero.parentElement.offsetHeight+top)/232,
         x:stageBox.x-box.x+stageBox.width/2,y:stageBox.y-box.y+stageBox.height/2};
     }
     function render(now) {
@@ -828,7 +832,8 @@
       }
       if (!layout) measure();
       if (!layout) return;
-      const {w,h,ratio,size,x,y}=layout;
+      const {w,h,ratio}=layout;
+      const size=layout.size*pose.scale,x=layout.x+pose.x*layout.vw,y=layout.y+pose.y*layout.svh;
       const dt=clamp(now-(last??now-16),1,70);
       last=now;
       start??=document.getElementById('grid-ignition') ? Math.max(now,980) : now;
@@ -898,14 +903,13 @@
     document.addEventListener('visibilitychange',clear);
     reduce.addEventListener('change',clear);
     function trace(e) {
-      if (reduce.matches || !e.isPrimary) return;
-      const box=hero.getBoundingClientRect();
+      if (reduce.matches || !e.isPrimary || !layout) return;
       postpone();
       nudge=performance.now();
-      mouse={x:e.clientX-box.x,y:e.clientY-box.y};
+      mouse={x:e.clientX-layout.left,y:e.clientY-layout.top};
       if (press && (press.moved || Math.abs(e.clientX-press.x)>5)) {
         press.moved=true;
-        if (progress>.25 || locked) offset=press.start+(e.clientX-press.x)*pi*2/(layout?.size || box.width);
+        if (progress>.25 || locked) offset=press.start+(e.clientX-press.x)*pi*2/(layout.size*pose.scale);
       }
       request();
     }
@@ -943,10 +947,10 @@
       }
       request();
     });
-    return value=>{
+    return (value,transform)=>{
+      pose=transform;
       if (value!==progress) {
         if (value===0 || progress===0) postpone();
-        layout=undefined;
         if (value>.25) {locked=false;offset=0;}
       }
       progress=value;

@@ -34,14 +34,28 @@ function engine(desktop) {
     prevent:node=>node.closest?.('#live,dialog,[role="dialog"],#nav,input,select,textarea,video,iframe'),
     virtualScroll:({event})=>!event.shiftKey
   });
-  let pageScope, velocity, pending, curtain, timeline, timer, raf=0, idle=0, active;
+  let pageScope, velocity, timer, raf=0, idle=0, active;
+  const geometry=sceneGeometry(scope);
+  if (desktop) cursorRing(scope);
   let lastWidth=innerWidth, lastHeight=innerHeight;
-  const tick = seconds => lenis.raf(seconds*1000);
+  const queue=new Set();
+  const tick=seconds=>{
+    lenis.raf(seconds*1000);
+    // Work posted by a renderer belongs to the next display frame.
+    if (queue.size) {
+      const now=performance.now();
+      const batch=Array.from(queue);
+      queue.clear();
+      for (const draw of batch) draw(now);
+    }
+  };
   const settle = () => { scrollVelocity=0; velocity?.(0); };
   lenis.on('scroll',ScrollTrigger.update);
   lenis.on('scroll',event=>{
     scrollVelocity=event.velocity;
-    velocity?.(scrollVelocity);
+    // Lenis reports pixels per frame. Normalize visual impulses to 60 Hz,
+    // while leaving the public reading in Lenis's original units.
+    velocity?.(scrollVelocity/gsap.utils.clamp(.4,3,gsap.ticker.deltaRatio(60)));
     clearTimeout(idle);
     if (scrollVelocity) idle=setTimeout(settle,100);
   });
@@ -49,6 +63,7 @@ function engine(desktop) {
   const leave = mountInteractions(scope,limits);
 
   function refresh() {
+    geometry.invalidate();
     cancelAnimationFrame(raf);
     raf=requestAnimationFrame(()=>{
       raf=0;
@@ -65,6 +80,7 @@ function engine(desktop) {
   }
   function mount(first=false) {
     unmount();
+    geometry.invalidate();
     active=document.querySelector('.page[data-page]:not([hidden])');
     if (!active || active.id==='live') return refresh();
     const page=active;
@@ -73,65 +89,20 @@ function engine(desktop) {
       const hero=page.querySelector('.hero');
       if (hero) mountHero(hero,pageScope,limits,first && scrollY<5);
       velocity=readingMotion(page,pageScope,limits,desktop);
+      mountStandings(page,pageScope);
+      mountSwitches(page,pageScope,refresh);
     });
     refresh();
   }
-  function clearCurtain() {
-    timeline?.kill();
-    curtain?.remove();
-    timeline=curtain=undefined;
-  }
-  function swap() {
-    if (!pending) return;
-    const commit=pending;
-    pending=undefined;
-    unmount();
-    try {
-      commit();
-      lenis.reset();
-      mount();
-    } catch (error) {
-      clearCurtain();
-      throw error;
-    }
-  }
-  function finish() {
-    clearCurtain();
-    swap();
-    settle();
-  }
-  function route(commit,animate) {
-    leave();
-    lenis.reset();
-    if (!animate || preference.matches || document.hidden) {
-      pending=undefined;
-      clearCurtain();
-      // Filters and changes of year keep the current page and its scroll.
-      queueMicrotask(()=>{
-        if (!pageScope && !active) mount();
-        else refresh();
-      });
-      return false;
-    }
-    if (pending) { pending=commit; return true; }
-    pending=commit;
-    timeline?.kill();
-    curtain ??= layer('curtain',document.body);
-    const y = gsap.getProperty(curtain,'yPercent') || 0;
-    if (!timeline) gsap.set(curtain,{y:0,yPercent:100});
-    else gsap.set(curtain,{yPercent:y});
-    timeline=gsap.timeline({defaults:{ease:motionConfig.transition},onComplete:clearCurtain});
-    timeline.to(curtain,{yPercent:0,duration:motionConfig.curtain})
-      .call(swap)
-      .to(curtain,{yPercent:-100,duration:motionConfig.curtain});
-    return true;
-  }
-  scope.listen(document,'visibilitychange',()=>{if(document.hidden)finish();});
+  const transition=pageTransitions(scope,lenis,{mount,unmount,refresh,leave,settle});
   scope.listen(window,'f1:language',()=>mount());
   scope.listen(window,'resize',()=>{
     clearTimeout(timer);
     timer=setTimeout(()=>{
-      if (innerWidth!==lastWidth) mount();
+      if (innerWidth!==lastWidth) {
+        transition.finish();
+        mount();
+      }
       else if (innerHeight!==lastHeight) refresh();
       lastWidth=innerWidth;
       lastHeight=innerHeight;
@@ -146,20 +117,23 @@ function engine(desktop) {
   },{capture:true});
   mount(true);
   return {
-    route,
+    route:transition.route, state:transition.state, geometry, queue,
     destroy() {
-      const commit=pending;
-      pending=undefined;
-      clearCurtain();
+      transition.finish();
       clearTimeout(timer);
       clearTimeout(idle);
       cancelAnimationFrame(raf);
       unmount();
       gsap.ticker.remove(tick);
+      // Release the native renderers' pending flags when the engine stops.
+      const batch=Array.from(queue);
+      queue.clear();
+      runtime=undefined;
+      const now=performance.now();
+      for (const draw of batch) draw(now);
       lenis.destroy();
       scope.revert();
       scrollVelocity=0;
-      commit?.();
     }
   };
 }
@@ -169,7 +143,9 @@ function startMotion() {
   if (!loaded) {
     // Give UMD exports a writable host without assigning to window.window.
     loadVendors.call({window});
-    gsap.registerPlugin(ScrollTrigger);
+    gsap.registerPlugin(ScrollTrigger,Flip);
+    gsap.config({force3D:true});
+    gsap.defaults({ease:motionConfig.enter});
     ScrollTrigger.config({autoRefreshEvents:'visibilitychange,DOMContentLoaded,load'});
     loaded=true;
   } else ScrollTrigger.enable();
@@ -188,7 +164,9 @@ function stopMotion() {
   ScrollTrigger.disable();
 }
 window.F1Motion = {
-  config:motionConfig,
+  config:motionConfig,frame:nextFrame,
+  get phase(){return runtime?.state()??'IDLE';},
+  get geometry(){return runtime?.geometry;},
   get scrollVelocity(){ return scrollVelocity; },
   route:(commit,animate)=>runtime?.route(commit,animate)
 };

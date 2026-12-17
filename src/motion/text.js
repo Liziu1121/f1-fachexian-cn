@@ -18,7 +18,7 @@ function textPieces(node, mode) {
     const r = range.getBoundingClientRect();
     if (!r.width) continue;
     const prev = boxes.at(-1);
-    if (prev && (mode === 'line' || mode === 'count') && Math.abs(prev.y-r.y)<1) {
+    if (prev && mode === 'line' && Math.abs(prev.y-r.y)<1) {
       prev.right = r.right;
       prev.value = text.slice(prev.start,end);
     } else {
@@ -81,8 +81,6 @@ function rollLabel(control) {
 
 function revealText(el, mode, scope, delay) {
   if (el.childNodes.length !== 1 || el.firstChild.nodeType !== Node.TEXT_NODE) return;
-  const value = el.textContent.trim();
-  if (mode === 'count' && !/^\d{1,5}$/.test(value)) return;
   const run = textPieces(el.firstChild,mode);
   if (!run) return;
   const {faces,restore} = run;
@@ -90,12 +88,6 @@ function revealText(el, mode, scope, delay) {
   if (mode === 'line') {
     gsap.fromTo(faces, {yPercent:110}, {yPercent:0,duration:.68,delay,
       stagger:motionConfig.stagger.line,ease:motionConfig.enter,onComplete:restore});
-  } else if (mode === 'count') {
-    const counter = {value:0};
-    const face = faces[0];
-    face.dataset.fxFace = '0';
-    gsap.to(counter, {value:Number(value),duration:1,delay,ease:motionConfig.enter,
-      onUpdate:()=>{face.dataset.fxFace = String(Math.round(counter.value));},onComplete:restore});
   } else {
     // A lead already on screen at page load must never wait for a wheel event
     // to become fully readable, especially on short pages.

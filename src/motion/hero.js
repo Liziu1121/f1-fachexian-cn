@@ -26,10 +26,12 @@ function mountHero(hero, scope, limits, first) {
   if (!pen) return;
   const {radius,opacity} = motionConfig.field;
   const stroke = getComputedStyle(hero).color;
-  let width, height, step, visible = false, last = -1;
+  let width, height, step, left, top, visible = false, last = -1;
   const resize = () => {
     width = art.clientWidth;
     height = art.clientHeight;
+    left = hero.offsetLeft;
+    top = parseFloat(getComputedStyle(hero).top) || 0;
     step = Math.max(24,Math.min(width,height)/22);
     const scale = Math.min(devicePixelRatio,1.5);
     canvas.width = Math.round(width*scale);
@@ -46,14 +48,14 @@ function mountHero(hero, scope, limits, first) {
   const point = {x:-radius,y:-radius,power:0};
   let strength = 0;
   scope.listen(hero,'pointermove',e=>{
-    const rect = canvas.getBoundingClientRect();
-    point.x = (e.clientX-rect.left)*width/rect.width;
-    point.y = (e.clientY-rect.top)*height/rect.height;
+    if (!width) return;
+    point.x = e.clientX-left;
+    point.y = e.clientY-top;
     strength = 1;
   },{passive:true});
   scope.listen(hero,'pointerleave',()=>{ strength=0; });
   function draw(time) {
-    if (!visible || !width || document.hidden || time-last < (point.power>.02 ? .016 : .048)) return;
+    if (!visible || !width || document.hidden || time-last < (point.power>.02 ? .006 : .048)) return;
     const dt = Math.min(.1,time-last);
     last = time;
     point.power += (strength-point.power)*(1-Math.exp(-dt*(strength ? 14 : 5)));
@@ -75,7 +77,9 @@ function mountHero(hero, scope, limits, first) {
     }
     pen.stroke();
   }
-  const float = orbit && gsap.fromTo(orbit,{y:-limits.float},{y:limits.float,duration:3.7,
+  // The existing SVG owns its rotation. Translate the nested orbit instead.
+  const float = orbit && gsap.fromTo(orbit.querySelectorAll('.orbit'),
+    {y:-limits.float},{y:limits.float,duration:motionConfig.floatPeriod/2,
     ease:'sine.inOut',repeat:-1,yoyo:true,paused:true});
   const view = new IntersectionObserver(([entry])=>{
     visible=entry.isIntersecting;

@@ -23,9 +23,12 @@ async function dependencies() {
 
 export async function installMotion(site, page, replace) {
   await dependencies();
-  const vendors = ['gsap/dist/gsap.min.js', 'gsap/dist/ScrollTrigger.min.js', 'lenis/dist/lenis.min.js'];
+  const vendors = ['gsap/dist/gsap.min.js', 'gsap/dist/ScrollTrigger.min.js', 'gsap/dist/Flip.min.js', 'lenis/dist/lenis.min.js'];
   const libs = await Promise.all(vendors.map(name => read('node_modules/' + name)));
-  const components = await Promise.all(['config.ts', 'text.js', 'hero.js', 'interaction.js', 'scroll.js', 'index.js'].map(read));
+  const components = await Promise.all([
+    'config.ts', 'scene.js', 'text.js', 'hero.js', 'interaction.js', 'standings.js',
+    'gallery.js', 'scroll.js', 'switches.js', 'pageTransition.ts', 'index.js'
+  ].map(read));
   const vendorCode = libs.join('\n;\n').replace(/^\/\/# sourceMappingURL=.*$/gm, '');
   const js = `((loadVendors) => {
     'use strict';
@@ -42,4 +45,26 @@ export async function installMotion(site, page, replace) {
   const app = '<script defer src="./app.js"></script>';
   page = replace(page, style, style + `\n  <link rel="stylesheet" href="${ref('css',css)}">`, 'index.html');
   return replace(page, app, `<script defer src="${ref('js',js)}"></script>\n  ` + app, 'index.html');
+}
+
+// The mirror owns its page state. Only redirect its animation clock and
+// measurements; a failed or disabled bundle still has the native renderer.
+export function connectFrames(app, replace) {
+  const edit=(from,to)=>{ app=replace(app,from,to,'scroll motion'); };
+  const start=app.indexOf('      const box=home?flow.getBoundingClientRect()');
+  const end=app.indexOf('      document.body.style.setProperty("--read-progress"',start);
+  if (start<0 || end<start) throw Error('Missing scene geometry hook');
+  const native=app.slice(start,end);
+  edit(native,`      const geometry=window.F1Motion?.geometry;
+      const {slides,images,heroTop,length,travel}=geometry?.read(hero,flow,steps,glide,home,schedule) ?? (()=>{
+${native}        return {slides,images,heroTop,length};
+      })();
+`);
+  edit('scenes.opening(heroTop,headerHeight,blend)','scenes.opening(heroTop,headerHeight,blend,travel)');
+  edit('function opening(top, header, blend)', 'function opening(top, header, blend, travelRange)');
+  edit('stage.offsetHeight - hero.offsetHeight','travelRange ?? (stage.offsetHeight - hero.offsetHeight)');
+  edit('        const {top,bottom} = el.getBoundingClientRect();',
+    '        const {top,bottom} = window.F1Motion?.geometry?.rect(el) ?? el.getBoundingClientRect();');
+  edit('      requestAnimationFrame(render);', '      (window.F1Motion?.frame || requestAnimationFrame)(render);');
+  return app;
 }

@@ -1,3 +1,5 @@
+import { connectFrames } from '../src/motion/build.mjs';
+
 // Runs inside the mirror's existing frame loop. All geometry is measured
 // before changing styles. Wheel, touch, keyboard and history use native scroll.
 function setupScenes(hero, flow, frames, steps) {
@@ -90,10 +92,12 @@ function setupScenes(hero, flow, frames, steps) {
     const enter = range(progress, .54, .94);
     const close = Math.sin(progress * Math.PI) ** 2;
     const portrait = small.matches;
-    turn?.(progress);
     plinth.style.opacity = range(progress,.12,.24);
     const travel = range(progress,.19,.48)*(1-enter);
-    helmet.style.transform = `translate3d(${portrait ? 0 : -17*travel}vw,${portrait ? 16*travel : 3*travel}svh,0) scale(${1+(portrait ? .20 : -.09)*close-.15*enter})`;
+    const pose={x:portrait ? 0 : -17*travel, y:portrait ? 16*travel : 3*travel,
+      scale:1+(portrait ? .20 : -.09)*close-.15*enter};
+    turn?.(progress,pose);
+    helmet.style.transform = `translate3d(${pose.x}vw,${pose.y}svh,0) scale(${pose.scale})`;
     art.style.transform = `translate3d(${-9*progress}%,0,0) scale(${1+.23*close})`;
     art.style.opacity = 1-.74*enter;
     copy.style.opacity = credit.style.opacity = 1-out;
@@ -169,5 +173,5 @@ export function patchScroll(app, html, replace) {
   edit(app.slice(from,to),'      scenes.chapters(position,slides,view,headerHeight);\n');
   edit('flow.style.setProperty("--flow-header",headerHeight+"px");',
     'flow.style.setProperty("--flow-header",headerHeight+"px");\n      qs("#main").style.setProperty("--mast",headerHeight+"px");');
-  return {app,html};
+  return {app:connectFrames(app,replace),html};
 }
